@@ -9,7 +9,6 @@ using RuneUO.Game.Scenes;
 using RuneUO.Game.UI.Controls;
 using RuneUO.Input;
 using RuneUO.IO;
-using RuneUO.Network.Encryption;
 using RuneUO.Renderer;
 using RuneUO.Resources;
 using RuneUO.Utility;
@@ -24,10 +23,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Serialization;
-using System.Threading;
-using System.Threading.Tasks;
 using System.Xml;
 using static RuneUO.Game.UI.Gumps.WorldMapGump;
 using SpriteFont = RuneUO.Renderer.SpriteFont;
@@ -49,13 +47,12 @@ namespace RuneUO.Game.UI.Gumps
         private static readonly string _mapIconsPath = Path.Combine(RuneUOEnvironment.ExecutablePath, "Data", "Client", "MapIcons");
         private static readonly string _mapsCachePath = Path.Combine(RuneUOEnvironment.ExecutablePath, "Data", "Client", "MapsCache");
         private static readonly string UserMarkersFilePath = Path.Combine(RuneUOEnvironment.ExecutablePath, "Data", "Client", $"{USER_MARKERS_FILE}.usr");
-        private static readonly Dictionary<string, string> _mapCache = new();
         public static readonly List<WMapMarkerFile> _markerFiles = new List<WMapMarkerFile>();
         public static readonly Dictionary<string, Texture2D> _markerIcons = new Dictionary<string, Texture2D>();
         private static readonly float[] _zooms = new float[10] { 0.125f, 0.25f, 0.5f, 0.75f, 1f, 1.5f, 2f, 4f, 6f, 8f };
         private static readonly Color _semiTransparentWhiteForGrid = new Color(255, 255, 255, 56);
         private static Point _last_position = new Point(100, 100);
-        private static Texture2D _mapTexture;
+        private Texture2D _mapTexture;
         private Map.Map _map = null;
 
         private Point _center, _lastScroll, _mouseCenter, _scroll;
@@ -88,8 +85,7 @@ namespace RuneUO.Game.UI.Gumps
         private bool _allowPositionalTarget = false;
         private WMapMarker _gotoMarker;
 
-        private int _mapLoading;
-        private Task _loadingTask;
+        private readonly WorldMapLoadQueue<string> _mapLoads = new();
 
         public WorldMapGump(World world) : base
         (
@@ -337,7 +333,8 @@ namespace RuneUO.Game.UI.Gumps
 
             _options["reset_map_cache"] = new ContextMenuItemEntry(ResGumps.ResetMapsCache, () =>
             {
-                Directory.GetFiles(_mapsCachePath, "*.png").ForEach(s => File.Delete(s));
+                if (Directory.Exists(_mapsCachePath))
+                    Directory.GetFiles(_mapsCachePath, "*.png").ForEach(File.Delete);
             }, false);
         }
 
@@ -531,19 +528,69 @@ namespace RuneUO.Game.UI.Gumps
             if (_map.Index != World.MapIndex && !_freeView)
                 ChangeMap(World.MapIndex);
 
+            PublishCompletedMap();
             World.WMapManager.RequestServerPartyGuildInfo();
         }
 
         public void ChangeMap(int index)
         {
-            Client.Game.UO.FileManager.Maps.LoadMap(index, World.ClientFeatures.Flags.HasFlag(CharacterListFlags.CLF_UNLOCK_FELUCCA_AREAS));
+            if (index < 0 || index >= MapLoader.MAPS_COUNT || !World.InGame)
+                return;
+
+            var files = Client.Game.UO.FileManager;
+            var maps = files.Maps;
+            maps.LoadMap(index, World.ClientFeatures.Flags.HasFlag(CharacterListFlags.CLF_UNLOCK_FELUCCA_AREAS));
             _map = new Map.Map(World, index);
+            _mapLoads.Cancel();
+            _mapTexture?.Dispose();
+            _mapTexture = null;
 
+            // Capture the data selected for this facet on the game thread, not whatever
+            // World.Map happens to be when the worker eventually starts.
+            int dataIndex = index;
+            maps.SanitizeMapIndex(ref dataIndex);
+            var mapFile = maps.GetMapFile(dataIndex);
+            var staticsFile = maps.GetStaticFile(dataIndex);
+            if (mapFile == null || staticsFile == null || maps.BlockData[dataIndex] == null)
+                return;
 
-            if (_loadingTask is { Status: TaskStatus.Running })
-                _loadingTask = _loadingTask.ContinueWith(_ => LoadMap(index));
-            else
-                _loadingTask = Task.Run(() => LoadMap(index));
+            var blocks = (IndexMap[])maps.BlockData[dataIndex].Clone();
+            int realWidth = maps.MapsDefaultSize[dataIndex, 0];
+            int realHeight = maps.MapsDefaultSize[dataIndex, 1];
+            int fixedWidth = maps.MapBlocksSize[dataIndex, 0];
+            int fixedHeight = maps.MapBlocksSize[dataIndex, 1];
+            var visible = new bool[ushort.MaxValue + 1];
+            for (int id = 1; id < ushort.MaxValue; id++)
+                visible[id] = GameObject.CanBeDrawn(World, (ushort)id);
+
+            var hues = files.Hues;
+            string mapPath = mapFile.FilePath;
+            string staticsPath = staticsFile.FilePath;
+            _mapLoads.Start(isCurrent => PrepareMap(
+                index, _mapsCachePath, blocks, realWidth, realHeight, fixedWidth, fixedHeight,
+                mapPath, staticsPath, hues, visible, isCurrent));
+        }
+
+        private void PublishCompletedMap()
+        {
+            var completed = _mapLoads.TakeCompleted();
+            if (completed == null)
+                return;
+
+            try
+            {
+                string path = completed.GetAwaiter().GetResult();
+                if (path == null)
+                    return;
+
+                using var stream = File.OpenRead(path);
+                _mapTexture = Texture2D.FromStream(Client.Game.GraphicsDevice, stream);
+                GameActions.Print(World, ResGumps.WorldMapLoaded, 0x48);
+            }
+            catch (Exception ex)
+            {
+                Log.Error($"error loading worldmap: {ex}");
+            }
         }
 
         #endregion
@@ -693,6 +740,9 @@ namespace RuneUO.Game.UI.Gumps
 
         public override void Dispose()
         {
+            _mapLoads.Cancel();
+            _mapTexture?.Dispose();
+            _mapTexture = null;
             SaveSettings();
             World.WMapManager.SetEnable(false);
 
@@ -1065,257 +1115,230 @@ namespace RuneUO.Game.UI.Gumps
 
         #region Loading
 
-        private unsafe void LoadMap(int mapIndex)
+        internal static unsafe string PrepareMap(
+            int mapIndex, string cacheDirectory, IndexMap[] blocks, int realWidth, int realHeight,
+            int fixedWidth, int fixedHeight, string mapPath, string staticsPath,
+            HuesLoader huesLoader, bool[] visible, Func<bool> isCurrent)
         {
-            if (mapIndex < 0 || mapIndex > MapLoader.MAPS_COUNT)
+            const int OFFSET_PIX = 2;
+            const int OFFSET_PIX_HALF = OFFSET_PIX / 2;
+
+            // Include the index metadata in the cache key: the same underlying files
+            // can be interpreted with different dimensions or patched block offsets.
+            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            hash.AppendData(Encoding.UTF8.GetBytes($"{realWidth}x{realHeight}:{fixedWidth}x{fixedHeight}"));
+            hash.AppendData(MemoryMarshal.AsBytes(visible.AsSpan()));
+
+            var paths = new Dictionary<string, int>(StringComparer.Ordinal);
+            int GetPathNumber(string path)
             {
-                return;
+                if (path == null)
+                    return -1;
+                if (!paths.TryGetValue(path, out int number))
+                    paths.Add(path, number = paths.Count);
+                return number;
             }
 
-            if (!World.InGame)
+            GetPathNumber(mapPath);
+            GetPathNumber(staticsPath);
+            Span<ulong> offsets = stackalloc ulong[5];
+            for (int i = 0; i < blocks.Length; i++)
             {
-                return;
+                if ((i & 4095) == 0 && !isCurrent())
+                    return null;
+
+                ref readonly var block = ref blocks[i];
+                offsets[0] = block.MapAddress;
+                offsets[1] = block.StaticAddress;
+                offsets[2] = block.StaticCount;
+                offsets[3] = unchecked((ulong)GetPathNumber(block.MapFile?.FilePath));
+                offsets[4] = unchecked((ulong)GetPathNumber(block.StaticFile?.FilePath));
+                hash.AppendData(MemoryMarshal.AsBytes(offsets));
+            }
+
+            byte[] buffer = new byte[128 * 1024];
+            foreach (string path in paths.Keys)
+            {
+                using var stream = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                long length = stream.Length;
+                hash.AppendData(MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref length, 1)));
+                int count;
+                while ((count = stream.Read(buffer, 0, buffer.Length)) != 0)
+                {
+                    if (!isCurrent())
+                        return null;
+                    hash.AppendData(buffer.AsSpan(0, count));
+                }
+            }
+
+            string cachePath = Path.Combine(cacheDirectory, $"map{mapIndex}_{Convert.ToHexString(hash.GetHashAndReset())}.png");
+            if (!isCurrent())
+                return null;
+            if (File.Exists(cachePath))
+                return cachePath;
+
+            // Each reader has its own cursor. Patched blocks can come from different files.
+            var readers = new Dictionary<string, UOFile>();
+            UOFile Reader(string path)
+            {
+                if (!readers.TryGetValue(path, out var reader))
+                    readers[path] = reader = new UOFile(path);
+                return reader;
             }
 
             try
             {
-                const int OFFSET_PIX = 2;
-                const int OFFSET_PIX_HALF = OFFSET_PIX / 2;
+                var size = (realWidth + OFFSET_PIX) * (realHeight + OFFSET_PIX);
+                var allZ = new sbyte[size];
+                var staticBlocks = new StaticsBlock[32];
 
-                int realWidth = Client.Game.UO.FileManager.Maps.MapsDefaultSize[mapIndex, 0];
-                int realHeight = Client.Game.UO.FileManager.Maps.MapsDefaultSize[mapIndex, 1];
-
-                int fixedWidth = Client.Game.UO.FileManager.Maps.MapBlocksSize[mapIndex, 0];
-                int fixedHeight = Client.Game.UO.FileManager.Maps.MapBlocksSize[mapIndex, 1];
-
-                _mapTexture?.Dispose();
-
-                var mapFile = Client.Game.UO.FileManager.Maps.GetMapFile(mapIndex);
-                var staticFile = Client.Game.UO.FileManager.Maps.GetStaticFile(mapIndex);
-
-                if (!_mapCache.TryGetValue(mapFile.FilePath, out var fileMapPath))
+                using var img = new SixLabors.ImageSharp.Image<Byte4>(new SixLabors.ImageSharp.Configuration()
                 {
-                    using var mapReader = new BinaryReader(File.Open(mapFile.FilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
-                    using var staticsReader = new BinaryReader(File.Open(staticFile.FilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
+                    PreferContiguousImageBuffers = true
+                }, realWidth + OFFSET_PIX, realHeight + OFFSET_PIX);
 
-                    static string calculateMd5(BinaryReader file)
-                    {
-                        var md5Ctx = new MD5Behaviour.MD5Context();
-                        MD5Behaviour.Initialize(ref md5Ctx);
+                img.DangerousTryGetSinglePixelMemory(out var imgBuffer);
+                var imgSpan = imgBuffer.Span;
 
-                        var h = new byte[4096];
-                        int bytesRead;
-                        while ((bytesRead = file.Read(h)) > 0)
-                            MD5Behaviour.Update(ref md5Ctx, h.AsSpan(0, bytesRead));
-                        MD5Behaviour.Finalize(ref md5Ctx);
+                int bx, by, mapX = 0, mapY = 0, x, y;
 
-                        var strSb = new StringBuilder();
-                        for (int i = 0; i < 16; ++i)
-                            strSb.AppendFormat("{0:x2}", md5Ctx.Digest(i));
-
-                        return strSb.ToString();
-                    }
-
-                    var sum = calculateMd5(mapReader) + calculateMd5(staticsReader);
-                    var md5Ctx = new MD5Behaviour.MD5Context();
-                    MD5Behaviour.Initialize(ref md5Ctx);
-                    MD5Behaviour.Update(ref md5Ctx, MemoryMarshal.AsBytes<char>(sum));
-                    MD5Behaviour.Finalize(ref md5Ctx);
-                    var strSb = new StringBuilder();
-                    for (int i = 0; i < 16; ++i)
-                        strSb.AppendFormat("{0:x2}", md5Ctx.Digest(i));
-                    var hash = strSb.ToString();
-
-                    fileMapPath = Path.Combine(_mapsCachePath, $"map{mapIndex}_{hash}.png");
-                    _mapCache[mapFile.FilePath] = fileMapPath;
-                }
-
-                if (!File.Exists(fileMapPath))
+                for (bx = 0; bx < fixedWidth; ++bx)
                 {
-                    try
+                    if (!isCurrent())
+                        return null;
+                    mapX = bx << 3;
+
+                    for (by = 0; by < fixedHeight; ++by)
                     {
-                        var map = _map;
-                        Interlocked.Increment(ref _mapLoading);
+                        ref readonly var indexMap = ref blocks[bx * fixedHeight + by];
 
-                        var size = (realWidth + OFFSET_PIX) * (realHeight + OFFSET_PIX);
-                        var allZ = new sbyte[size];
-                        var staticBlocks = new StaticsBlock[32];
-
-                        using var img = new SixLabors.ImageSharp.Image<Byte4>(new SixLabors.ImageSharp.Configuration()
+                        if (!indexMap.IsValid())
                         {
-                            PreferContiguousImageBuffers = true
-                        }, realWidth + OFFSET_PIX, realHeight + OFFSET_PIX);
+                            continue;
+                        }
 
-                        img.DangerousTryGetSinglePixelMemory(out var imgBuffer);
-                        var imgSpan = imgBuffer.Span;
+                        var fileMap = Reader(indexMap.MapFile.FilePath);
 
-                        var huesLoader = Client.Game.UO.FileManager.Hues;
+                        fileMap.Seek((long)indexMap.MapAddress, System.IO.SeekOrigin.Begin);
+                        var cells = fileMap.Read<MapBlock>().Cells;
 
-                        int bx, by, mapX = 0, mapY = 0, x, y;
+                        mapY = by << 3;
 
-                        // Workaroud to avoid accessing map files from 2 sources at the same time
-                        UOFile fileMap = null;
-                        UOFile fileStatics = null;
-
-                        for (bx = 0; bx < fixedWidth; ++bx)
+                        for (y = 0; y < 8; ++y)
                         {
-                            mapX = bx << 3;
+                            var block = (mapY + y + OFFSET_PIX_HALF) * (realWidth + OFFSET_PIX) + mapX + OFFSET_PIX_HALF;
+                            var pos = y << 3;
 
-                            for (by = 0; by < fixedHeight; ++by)
+                            for (x = 0; x < 8; ++x, ++pos, ++block)
                             {
-                                ref var indexMap = ref map.GetIndex(bx, by);
+                                ushort color = (ushort)(0x8000 | huesLoader.GetRadarColorData(cells[pos].TileID & 0x3FFF));
 
-                                if (!indexMap.IsValid())
-                                {
-                                    continue;
-                                }
-
-                                if (fileMap == null)
-                                {
-                                    fileMap = new UOFile(indexMap.MapFile.FilePath);
-                                }
-
-                                fileMap.Seek((long)indexMap.MapAddress, System.IO.SeekOrigin.Begin);
-                                var cells = fileMap.Read<MapBlock>().Cells;
-
-                                mapY = by << 3;
-
-                                for (y = 0; y < 8; ++y)
-                                {
-                                    var block = (mapY + y + OFFSET_PIX_HALF) * (realWidth + OFFSET_PIX) + mapX + OFFSET_PIX_HALF;
-                                    var pos = y << 3;
-
-                                    for (x = 0; x < 8; ++x, ++pos, ++block)
-                                    {
-                                        ushort color = (ushort)(0x8000 | huesLoader.GetRadarColorData(cells[pos].TileID & 0x3FFF));
-
-                                        imgSpan[block].PackedValue = HuesHelper.Color16To32(color) | 0xFF_00_00_00;
-                                        allZ[block] = cells[pos].Z;
-                                    }
-                                }
-
-                                if (fileStatics == null)
-                                {
-                                    fileStatics = new UOFile(indexMap.StaticFile.FilePath);
-                                }
-
-                                fileStatics.Seek((long)indexMap.StaticAddress, System.IO.SeekOrigin.Begin);
-
-                                if (staticBlocks.Length < indexMap.StaticCount)
-                                    staticBlocks = new StaticsBlock[indexMap.StaticCount];
-
-                                var staticsBlocksSpan = staticBlocks.AsSpan(0, (int)indexMap.StaticCount);
-                                fileStatics.Read(MemoryMarshal.AsBytes(staticsBlocksSpan));
-
-                                foreach (ref var sb in staticsBlocksSpan)
-                                {
-                                    if (sb.Color != 0 && sb.Color != 0xFFFF && GameObject.CanBeDrawn(World, sb.Color))
-                                    {
-                                        int block = (mapY + sb.Y + OFFSET_PIX_HALF) * (realWidth + OFFSET_PIX) + mapX + sb.X + OFFSET_PIX_HALF;
-
-                                        if (sb.Z >= allZ[block])
-                                        {
-                                            var color = (ushort)(0x8000 | (sb.Hue != 0 ? huesLoader.GetColor16(16384, sb.Hue) : huesLoader.GetRadarColorData(sb.Color + 0x4000)));
-
-                                            imgSpan[block].PackedValue = HuesHelper.Color16To32(color) | 0xFF_00_00_00;
-                                            allZ[block] = sb.Z;
-                                        }
-                                    }
-                                }
+                                imgSpan[block].PackedValue = HuesHelper.Color16To32(color) | 0xFF_00_00_00;
+                                allZ[block] = cells[pos].Z;
                             }
                         }
 
-                        fileMap?.Dispose();
-                        fileStatics?.Dispose();
+                        if (indexMap.StaticCount == 0)
+                            continue;
+                        var fileStatics = Reader(indexMap.StaticFile.FilePath);
 
-                        int real_width_less_one = realWidth - 1;
-                        int real_height_less_one = realHeight - 1;
-                        const float MAG_0 = 80f / 100f;
-                        const float MAG_1 = 100f / 80f;
+                        fileStatics.Seek((long)indexMap.StaticAddress, System.IO.SeekOrigin.Begin);
 
-                        for (mapY = 1; mapY < real_height_less_one; ++mapY)
+                        if (staticBlocks.Length < indexMap.StaticCount)
+                            staticBlocks = new StaticsBlock[indexMap.StaticCount];
+
+                        var staticsBlocksSpan = staticBlocks.AsSpan(0, (int)indexMap.StaticCount);
+                        fileStatics.Read(MemoryMarshal.AsBytes(staticsBlocksSpan));
+
+                        foreach (ref var sb in staticsBlocksSpan)
                         {
-                            int blockCurrent = (mapY + OFFSET_PIX_HALF) * (realWidth + OFFSET_PIX) + OFFSET_PIX_HALF;
-                            int blockNext = (mapY + 1 + OFFSET_PIX_HALF) * (realWidth + OFFSET_PIX) + OFFSET_PIX_HALF;
-
-                            for (mapX = 1; mapX < real_width_less_one; ++mapX)
+                            if (visible[sb.Color])
                             {
-                                sbyte z0 = allZ[++blockCurrent];
-                                sbyte z1 = allZ[blockNext++];
+                                int block = (mapY + sb.Y + OFFSET_PIX_HALF) * (realWidth + OFFSET_PIX) + mapX + sb.X + OFFSET_PIX_HALF;
 
-                                if (z0 == z1)
+                                if (sb.Z >= allZ[block])
                                 {
-                                    continue;
-                                }
+                                    var color = (ushort)(0x8000 | (sb.Hue != 0 ? huesLoader.GetColor16(16384, sb.Hue) : huesLoader.GetRadarColorData(sb.Color + 0x4000)));
 
-                                ref var cc = ref imgSpan[blockCurrent];
-                                if (cc.PackedValue == 0)
-                                {
-                                    continue;
-                                }
-
-                                byte r = (byte)(cc.PackedValue & 0xFF);
-                                byte g = (byte)((cc.PackedValue >> 8) & 0xFF);
-                                byte b = (byte)((cc.PackedValue >> 16) & 0xFF);
-                                byte a = (byte)((cc.PackedValue >> 24) & 0xFF);
-
-                                if (r != 0 || g != 0 || b != 0)
-                                {
-                                    if (z0 < z1)
-                                    {
-                                        r = (byte)Math.Min(0xFF, r * MAG_0);
-                                        g = (byte)Math.Min(0xFF, g * MAG_0);
-                                        b = (byte)Math.Min(0xFF, b * MAG_0);
-                                    }
-                                    else
-                                    {
-                                        r = (byte)Math.Min(0xFF, r * MAG_1);
-                                        g = (byte)Math.Min(0xFF, g * MAG_1);
-                                        b = (byte)Math.Min(0xFF, b * MAG_1);
-                                    }
-
-                                    cc.PackedValue = (uint)(r | (g << 8) | (b << 16) | (a << 24));
+                                    imgSpan[block].PackedValue = HuesHelper.Color16To32(color) | 0xFF_00_00_00;
+                                    allZ[block] = sb.Z;
                                 }
                             }
                         }
-
-                        var imageEncoder = new PngEncoder
-                        {
-                            ColorType = PngColorType.Palette,
-                            CompressionLevel = PngCompressionLevel.DefaultCompression,
-                            SkipMetadata = true,
-                            FilterMethod = PngFilterMethod.None,
-                            ChunkFilter = PngChunkFilter.ExcludeAll,
-                            TransparentColorMode = PngTransparentColorMode.Clear,
-                        };
-
-                        Directory.CreateDirectory(_mapsCachePath);
-                        using var stream2 = File.Create(fileMapPath);
-                        img.Save(stream2, imageEncoder);
-                    }
-                    catch (Exception ex)
-                    {
-                        Log.Error($"error loading worldmap: {ex}");
-
-                        return;
-                    }
-                    finally
-                    {
-                        Interlocked.Decrement(ref _mapLoading);
                     }
                 }
 
-                if (File.Exists(fileMapPath))
+                int real_width_less_one = realWidth - 1;
+                int real_height_less_one = realHeight - 1;
+                const float MAG_0 = 80f / 100f;
+                const float MAG_1 = 100f / 80f;
+
+                for (mapY = 1; mapY < real_height_less_one; ++mapY)
                 {
-                    using var stream = File.OpenRead(fileMapPath);
-                    _mapTexture = Texture2D.FromStream(Client.Game.GraphicsDevice, stream);
+                    if (!isCurrent())
+                        return null;
+                    int blockCurrent = (mapY + OFFSET_PIX_HALF) * (realWidth + OFFSET_PIX) + OFFSET_PIX_HALF;
+                    int blockNext = (mapY + 1 + OFFSET_PIX_HALF) * (realWidth + OFFSET_PIX) + OFFSET_PIX_HALF;
+
+                    for (mapX = 1; mapX < real_width_less_one; ++mapX)
+                    {
+                        sbyte z0 = allZ[++blockCurrent];
+                        sbyte z1 = allZ[blockNext++];
+
+                        if (z0 == z1)
+                        {
+                            continue;
+                        }
+
+                        ref var cc = ref imgSpan[blockCurrent];
+                        if (cc.PackedValue == 0)
+                        {
+                            continue;
+                        }
+
+                        byte r = (byte)(cc.PackedValue & 0xFF);
+                        byte g = (byte)((cc.PackedValue >> 8) & 0xFF);
+                        byte b = (byte)((cc.PackedValue >> 16) & 0xFF);
+                        byte a = (byte)((cc.PackedValue >> 24) & 0xFF);
+
+                        if (r != 0 || g != 0 || b != 0)
+                        {
+                            if (z0 < z1)
+                            {
+                                r = (byte)Math.Min(0xFF, r * MAG_0);
+                                g = (byte)Math.Min(0xFF, g * MAG_0);
+                                b = (byte)Math.Min(0xFF, b * MAG_0);
+                            }
+                            else
+                            {
+                                r = (byte)Math.Min(0xFF, r * MAG_1);
+                                g = (byte)Math.Min(0xFF, g * MAG_1);
+                                b = (byte)Math.Min(0xFF, b * MAG_1);
+                            }
+
+                            cc.PackedValue = (uint)(r | (g << 8) | (b << 16) | (a << 24));
+                        }
+                    }
                 }
 
-                GameActions.Print(World, ResGumps.WorldMapLoaded, 0x48);
+                var imageEncoder = new PngEncoder
+                {
+                    ColorType = PngColorType.Palette,
+                    CompressionLevel = PngCompressionLevel.DefaultCompression,
+                    SkipMetadata = true,
+                    FilterMethod = PngFilterMethod.None,
+                    ChunkFilter = PngChunkFilter.ExcludeAll,
+                    TransparentColorMode = PngTransparentColorMode.Clear,
+                };
+
+                return WorldMapCache.TryWrite(cachePath, isCurrent, stream => img.Save(stream, imageEncoder))
+                    ? cachePath
+                    : null;
             }
-            catch (ThreadInterruptedException)
+            finally
             {
-                _mapLoading = 0;
+                foreach (var reader in readers.Values)
+                    reader.Dispose();
             }
         }
 
@@ -1870,7 +1893,7 @@ namespace RuneUO.Game.UI.Gumps
                     layerDepth
                 );
 
-                if (_mapLoading == 1)
+                if (_mapLoads.IsLoading)
                 {
                     if (batcher.ClipBegin(gX, gY, gWidth, gHeight))
                     {
