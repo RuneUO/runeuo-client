@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BSD-2-Clause
 
 using System;
+using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using RuneUO.Assets;
 using RuneUO.Configuration;
@@ -114,6 +115,36 @@ namespace RuneUO.Game.Map
         {
             if (!IsDirty && obj is GameObjects.Land or Static or Multi)
                 IsDirty = true;
+        }
+
+        public void InvalidateArt(Chunk chunk, IReadOnlySet<int> changed)
+        {
+            if (IsDirty || changed.Count == 0)
+                return;
+
+            // Missing sprites can reference land art 0 as a placeholder.
+            if (changed.Contains(0))
+            {
+                IsDirty = true;
+                return;
+            }
+
+            for (int x = 0; x < 8; x++)
+            {
+                for (int y = 0; y < 8; y++)
+                {
+                    for (GameObject obj = chunk.GetHeadObject(x, y); obj != null; obj = obj.TNext)
+                    {
+                        if ((obj is GameObjects.Land && changed.Contains(obj.Graphic & ~0x4000))
+                            || (obj is Static or Multi
+                                && changed.Contains(obj.Graphic + ArtLoader.MAX_LAND_DATA_INDEX_COUNT)))
+                        {
+                            IsDirty = true;
+                            return;
+                        }
+                    }
+                }
+            }
         }
 
         public void Build(Chunk chunk, World world, GraphicsDevice graphicsDevice)
