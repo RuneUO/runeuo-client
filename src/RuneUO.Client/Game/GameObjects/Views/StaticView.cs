@@ -79,7 +79,8 @@ namespace RuneUO.Game.GameObjects
                     && ProfileManager.CurrentProfile.ShadowsStatics
                     && (isTree || ItemData.IsFoliage || StaticFilters.IsRock(graphic)),
                 depth,
-                ItemData.IsWet
+                ItemData.IsWet,
+                particleSeed: ((uint)X << 16 | Y) + 1U
             );
 
             if (ItemData.IsLight && !InChunkMesh)

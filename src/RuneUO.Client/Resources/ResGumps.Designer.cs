@@ -1593,6 +1593,15 @@ namespace RuneUO.Resources {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Fire smoke and sparks.
+        /// </summary>
+        public static string FireParticleEffect {
+            get {
+                return ResourceManager.GetString("FireParticleEffect", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Filter type [TEST]:.
         /// </summary>
         public static string FilterType {

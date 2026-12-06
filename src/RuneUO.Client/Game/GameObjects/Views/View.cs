@@ -2,6 +2,8 @@
 
 using System;
 using System.Runtime.CompilerServices;
+using RuneUO.Configuration;
+using RuneUO.Game.Scenes;
 using RuneUO.IO;
 using RuneUO.Renderer;
 using Microsoft.Xna.Framework;
@@ -188,11 +190,13 @@ namespace RuneUO.Game.GameObjects
             Vector3 hue,
             bool shadow,
             float depth,
-            bool isWet = false
+            bool isWet = false,
+            uint particleSeed = 0
         )
         {
             ref UOFileIndex index = ref Client.Game.UO.FileManager.Arts.File.GetValidRefEntry(graphic + 0x4000);
 
+            ushort baseGraphic = graphic;
             graphic = (ushort)(graphic + index.AnimOffset);
 
             ref readonly var artInfo = ref Client.Game.UO.Arts.GetArt(graphic);
@@ -214,6 +218,13 @@ namespace RuneUO.Game.GameObjects
                 }
 
                 batcher.Draw(artInfo.Texture, pos, artInfo.UV, hue, depth + 0.5f, wet: isWet);
+                if (particleSeed != 0 && ProfileManager.CurrentProfile?.FireParticleEffect == true
+                    && FireParticles.GetSource(baseGraphic, out _, out _))
+                {
+                    float visibleAlpha = hue.Z > 1f ? hue.Z - 1f : hue.Z;
+                    Client.Game.GetScene<GameScene>()?.FireParticles.Queue(
+                        baseGraphic, x, y, particleSeed, visibleAlpha, depth + 0.51f);
+                }
             }
         }
     }
