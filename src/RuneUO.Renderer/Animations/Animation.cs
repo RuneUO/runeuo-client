@@ -1,3 +1,4 @@
+using Microsoft.Xna.Framework;
 using System;
 using System.Runtime.CompilerServices;
 using RuneUO.Assets;
@@ -21,6 +22,26 @@ namespace RuneUO.Renderer.Animations
             _atlas = new TextureAtlas(device, 4096, 4096, SurfaceFormat.Color);
         }
 
+
+        public static Point? FindFireAnchor(ReadOnlySpan<uint> pixels, int width, int height)
+        {
+            // Packed RGBA. Brown pixels in the shaft do not reach the core luminance.
+            int sumX = 0, sumY = 0, weight = 0;
+            for (int y = 0; y < (height + 1) / 2; ++y)
+            for (int x = 0; x < width; ++x)
+            {
+                uint p = pixels[y * width + x];
+                int r = (int)(p & 255), g = (int)((p >> 8) & 255), b = (int)((p >> 16) & 255);
+                if (p >> 24 == 0 || r < 185 || g < 95 || r - b < 70 || g - b < 40)
+                    continue;
+                int w = g - b;
+                sumX += x * w;
+                sumY += y * w;
+                weight += w;
+            }
+
+            return weight == 0 ? null : new Point(sumX / weight, sumY / weight);
+        }
 
         public int MaxAnimationCount => _dataIndex.Length;
 
@@ -339,6 +360,11 @@ namespace RuneUO.Renderer.Animations
                     ulong key = (keyLower | ((ulong)keyUpper << 32));
 
                     _picker.Set(key, frame.Width, frame.Height, frame.Pixels);
+
+                    // The classic equipped torch is animation 501. Extract the bright core
+                    // once at load time; it changes position from one pose to the next.
+                    if (id == 501)
+                        spriteInfo.FlameAnchor = FindFireAnchor(frame.Pixels, frame.Width, frame.Height);
 
                     spriteInfo.Center.X = frame.CenterX;
                     spriteInfo.Center.Y = frame.CenterY;

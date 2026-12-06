@@ -489,6 +489,9 @@
   <data name="PostProcessing" xml:space="preserve">
     <value>Post-processing</value>
   </data>
+  <data name="FireParticleEffect" xml:space="preserve">
+    <value>Fire smoke and sparks</value>
+  </data>
   <data name="SmoothWorldTextures" xml:space="preserve">
     <value>Smooth world textures</value>
   </data>

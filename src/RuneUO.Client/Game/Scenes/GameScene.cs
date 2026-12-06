@@ -287,6 +287,8 @@ namespace RuneUO.Game.Scenes
             }
         }
 
+        internal FireParticles FireParticles { get; } = new();
+
         public override void Unload()
         {
             if (IsDestroyed)
@@ -352,6 +354,7 @@ namespace RuneUO.Game.Scenes
             Settings.GlobalSettings.IsWindowMaximized = Client.Game.IsWindowMaximized();
             Client.Game.SetWindowBorderless(false);
 
+            FireParticles.Dispose();
             base.Unload();
         }
 
@@ -1037,6 +1040,10 @@ namespace RuneUO.Game.Scenes
             // https://shawnhargreaves.com/blog/depth-sorting-alpha-blended-objects.html
             batcher.SetStencil(DepthStencilState.Default);
 
+            FireParticles.Enabled = ProfileManager.CurrentProfile.FireParticleEffect
+                && !(_world.Player.IsDead && ProfileManager.CurrentProfile.EnableBlackWhiteEffect);
+            FireParticles.BeginFrame();
+
             RenderedObjectsCount = _renderLists.DrawRenderLists(
                 batcher,
                 _maxGroundZ,
@@ -1059,6 +1066,8 @@ namespace RuneUO.Game.Scenes
                     _multi.CalculateDepthZ()
                 );
             }
+
+            FireParticles.Draw(batcher, Time.Ticks);
 
             // draw weather
             _world.Weather.Draw(batcher, 0, 0, MAX_LAYER_DEPTH - 1);

@@ -7,6 +7,7 @@ using RuneUO.Assets;
 using RuneUO.Configuration;
 using RuneUO.Game.Data;
 using RuneUO.Game.GameObjects;
+using RuneUO.Game.Scenes;
 using RuneUO.Renderer;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -403,7 +404,7 @@ namespace RuneUO.Game.Map
             if (itemData.IsInternal)
                 return true;
 
-            if (itemData.IsAnimated)
+            if (itemData.IsAnimated || FireParticles.GetSource(graphic, out _, out _))
                 return true;
 
             if (itemData.IsFoliage)

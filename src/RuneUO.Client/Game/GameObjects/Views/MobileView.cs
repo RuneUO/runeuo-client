@@ -802,6 +802,31 @@ namespace RuneUO.Game.GameObjects
                         }
                     }
 
+                    if (entity != null && !owner.IsHidden && spriteInfo.FlameAnchor is Point flame
+                        && FireParticles.IsHeldTorch(entity.Graphic))
+                    {
+                        int flameX = mirror ? spriteInfo.UV.Width - 1 - flame.X : flame.X;
+                        int flameY = flame.Y;
+                        if (charIsSitting)
+                        {
+                            var mod = CalculateSitAnimation(y, entity, isHuman, ref spriteInfo);
+                            float h = spriteInfo.UV.Height, top = h * mod.X, middle = h * mod.Y;
+                            float middleSourceSpan = (h - top) * mod.Y;
+                            float shift = mirror ? -8f : 8f;
+                            if (flameY < top)
+                                flameX += (int)shift;
+                            else if (middleSourceSpan > 0 && flameY < top + middleSourceSpan)
+                            {
+                                float t = (flameY - top) / middleSourceSpan;
+                                flameX += (int)(shift * (1f - t));
+                                flameY = (int)(top + (middle - top) * t);
+                            }
+                        }
+                        Client.Game.GetScene<GameScene>()?.FireParticles.QueueHeldTorch(
+                            entity.Graphic, x + flameX, y + flameY, entity.Serial,
+                            hueVec.Z > 1f ? hueVec.Z - 1f : hueVec.Z, depth + 1.01f);
+                    }
+
                     int xx = -spriteInfo.Center.X;
                     int yy = -(spriteInfo.UV.Height + spriteInfo.Center.Y + 3);
 
