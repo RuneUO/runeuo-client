@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Xml;
 
@@ -14,7 +15,9 @@ namespace RuneUO
 
         internal static void Init()
         {
-            if (!RuneUOEnvironment.IsUnix)
+            // FNA installs its own resolver on managed runtimes. Only keep the
+            // launcher fallback for Unix NativeAOT, where FNA skips registration.
+            if (!RuneUOEnvironment.IsUnix || RuntimeFeature.IsDynamicCodeCompiled)
                 return;
 
             // Get the platform and architecture
