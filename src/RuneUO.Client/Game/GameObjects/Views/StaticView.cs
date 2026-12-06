@@ -79,7 +79,7 @@ namespace RuneUO.Game.GameObjects
                     && ProfileManager.CurrentProfile.ShadowsStatics
                     && (isTree || ItemData.IsFoliage || StaticFilters.IsRock(graphic)),
                 depth,
-                ProfileManager.CurrentProfile.AnimatedWaterEffect && ItemData.IsWet
+                ItemData.IsWet
             );
 
             if (ItemData.IsLight && !InChunkMesh)

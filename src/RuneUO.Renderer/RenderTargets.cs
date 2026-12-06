@@ -1,11 +1,12 @@
 ﻿using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using RuneUO.Renderer.Effects;
 using System;
 
 
 namespace RuneUO.Renderer
 {
-    public class RenderTargets
+    public class RenderTargets : IDisposable
     {
         private RenderTarget2D _uiRenderTarget;
         private RenderTarget2D _lightRenderTarget;
@@ -21,6 +22,7 @@ namespace RuneUO.Renderer
 
         private Texture2D _background;
         private SamplerState _defaultSamplerState;
+        private WorldSmoothingEffect _worldSmoothingEffect;
 
         public RenderTarget2D UiRenderTarget { get => _uiRenderTarget; }
         public RenderTarget2D LightRenderTarget { get => _lightRenderTarget; }
@@ -91,7 +93,7 @@ namespace RuneUO.Renderer
             _background = background ?? throw new ArgumentNullException(nameof(background));
         }
 
-        public void Draw(UltimaBatcher2D batcher)
+        public void Draw(UltimaBatcher2D batcher, bool smoothWorldTextures = false)
         {
             // draw world
             Vector3 fullAlphaNoColor = Vector3.UnitZ;
@@ -113,6 +115,14 @@ namespace RuneUO.Renderer
                 0f
             );
 
+            if (smoothWorldTextures)
+            {
+                batcher.End();
+                _worldSmoothingEffect ??= new WorldSmoothingEffect(batcher.GraphicsDevice);
+                _worldSmoothingEffect.Prepare(batcher.GraphicsDevice.Viewport, WorldRenderTarget);
+                batcher.Begin(_worldSmoothingEffect);
+            }
+
             batcher.SetSampler(_defaultSamplerState);
 
             batcher.Draw(
@@ -121,6 +131,12 @@ namespace RuneUO.Renderer
                 fullAlphaNoColor,
                 0f
             );
+
+            if (smoothWorldTextures)
+            {
+                batcher.End();
+                batcher.Begin();
+            }
 
             // draw lights
             batcher.SetBlendState(_lightsBlendState?.Invoke());
@@ -145,6 +161,15 @@ namespace RuneUO.Renderer
             // Reset sampler to default
             batcher.SetSampler(null);
             batcher.End();
+        }
+
+        public void Dispose()
+        {
+            _worldSmoothingEffect?.Dispose();
+            _worldRenderTarget?.Dispose();
+            _lightRenderTarget?.Dispose();
+            _uiRenderTarget?.Dispose();
+            _background?.Dispose();
         }
     }
 }

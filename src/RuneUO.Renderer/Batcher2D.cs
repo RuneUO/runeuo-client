@@ -116,6 +116,13 @@ namespace RuneUO.Renderer
         }
 
 
+        public void SetWaterAnimation(bool enabled, int offsetX = 0, int offsetY = 0, uint ticks = 0)
+        {
+            // All shader waves have an integer number of cycles per period.
+            float phase = (ticks % 8000u) / 8000f;
+            _basicUOEffect.WaterAnimation.SetValue(new Vector4(offsetX, offsetY, phase, enabled ? 1f : 0f));
+        }
+
         public void SetBrightlight(float f)
         {
             _basicUOEffect.Brighlight.SetValue(f);
@@ -244,7 +251,8 @@ namespace RuneUO.Renderer
             ref Vector3 normalLeft,
             ref Vector3 normalBottom,
             Vector3 hue,
-            float depth
+            float depth,
+            bool wet = false
         )
         {
             EnsureSize();
@@ -263,10 +271,7 @@ namespace RuneUO.Renderer
             vertex.TextureCoordinate2.Y = (_cornerOffsetY[2] * sourceH) + sourceY;
             vertex.TextureCoordinate3.X = (_cornerOffsetX[3] * sourceW) + sourceX;
             vertex.TextureCoordinate3.Y = (_cornerOffsetY[3] * sourceH) + sourceY;
-            vertex.TextureCoordinate0.Z = 0;
-            vertex.TextureCoordinate1.Z = 0;
-            vertex.TextureCoordinate2.Z = 0;
-            vertex.TextureCoordinate3.Z = 0;
+            vertex.SetWaterMask(wet);
 
             vertex.Normal0 = normalTop;
             vertex.Normal1 = normalRight;
@@ -595,7 +600,8 @@ namespace RuneUO.Renderer
             Vector2 position,
             Rectangle? sourceRectangle,
             Vector3 color,
-            float depth
+            float depth,
+            bool wet = false
         )
         {
             float sourceX, sourceY, sourceW, sourceH;
@@ -618,7 +624,7 @@ namespace RuneUO.Renderer
                 destH = texture.Height;
             }
 
-            AddSprite(texture, sourceX, sourceY, sourceW, sourceH, position.X, position.Y, destW, destH, color, 0.0f, 0.0f, 0.0f, 1.0f, depth, 0);
+            AddSprite(texture, sourceX, sourceY, sourceW, sourceH, position.X, position.Y, destW, destH, color, 0.0f, 0.0f, 0.0f, 1.0f, depth, 0, wet);
         }
 
         public void Draw
@@ -864,7 +870,8 @@ namespace RuneUO.Renderer
             float rotationSin,
             float rotationCos,
             float depth,
-            byte effects
+            byte effects,
+            bool wet = false
         )
         {
             EnsureSize();
@@ -880,6 +887,7 @@ namespace RuneUO.Renderer
                 depth, effects
             );
 
+            _vertexInfo[_numSprites].SetWaterMask(wet);
             _textureInfo[_numSprites] = texture;
             ++_numSprites;
         }
@@ -965,10 +973,6 @@ namespace RuneUO.Renderer
             sprite.TextureCoordinate3.X = (_cornerOffsetX[3 ^ effects] * sourceW) + sourceX;
             sprite.TextureCoordinate3.Y = (_cornerOffsetY[3 ^ effects] * sourceH) + sourceY;
 
-            sprite.TextureCoordinate0.Z = 0;
-            sprite.TextureCoordinate1.Z = 0;
-            sprite.TextureCoordinate2.Z = 0;
-            sprite.TextureCoordinate3.Z = 0;
 
 
             sprite.Position0.Z = depth;
@@ -1519,6 +1523,13 @@ namespace RuneUO.Renderer
             public Vector3 Normal3;
             public Vector3 TextureCoordinate3;
             public Vector3 Hue3;
+
+            /// <summary>Texture coordinate Z identifies a wet surface without changing its UV or hue.</summary>
+            public void SetWaterMask(bool wet)
+            {
+                TextureCoordinate0.Z = TextureCoordinate1.Z =
+                    TextureCoordinate2.Z = TextureCoordinate3.Z = wet ? 1f : 0f;
+            }
 
             VertexDeclaration IVertexType.VertexDeclaration => VertexDeclaration;
 

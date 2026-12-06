@@ -241,6 +241,7 @@ namespace RuneUO.Configuration
         public int AuraUnderFeetType { get; set; } // 0 = NO, 1 = in warmode, 2 = ctrl+shift, 3 = always
         public bool AuraOnMouse { get; set; } = true;
         public bool AnimatedWaterEffect { get; set; } = false;
+        public bool SmoothWorldTextures { get; set; }
 
         public bool PartyAura { get; set; }
 

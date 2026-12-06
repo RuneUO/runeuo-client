@@ -145,6 +145,7 @@ namespace RuneUO.Game.UI.Gumps
 
         // video
         private Checkbox _use_old_status_gump, _statusGumpBarMutuallyExclusive, _windowBorderless, _enableDeathScreen, _enableBlackWhiteEffect, _altLights, _enableLight, _enableShadows, _enableShadowsStatics, _auraMouse, _runMouseInSeparateThread, _useColoredLights, _darkNights, _partyAura, _hideChatGradient, _animatedWaterEffect;
+        private Checkbox _smoothWorldTextures;
         private Combobox _lightLevelType;
         private Checkbox _use_smooth_boat_movement;
         private HSliderBar _terrainShadowLevel;
@@ -1933,8 +1934,23 @@ namespace RuneUO.Game.UI.Gumps
             );
 
 
+            SettingsSection postProcessing = AddSettingsSection(box, ResGumps.PostProcessing);
+            postProcessing.Y = section4.Bounds.Bottom + 40;
+
+            postProcessing.Add
+            (
+                _smoothWorldTextures = AddCheckBox
+                (
+                    null,
+                    ResGumps.SmoothWorldTextures,
+                    _currentProfile.SmoothWorldTextures,
+                    startX,
+                    startY
+                )
+            );
+
             SettingsSection section5 = AddSettingsSection(box, "Shadows");
-            section5.Y = section4.Bounds.Bottom + 40;
+            section5.Y = postProcessing.Bounds.Bottom + 40;
 
             section5.Add
             (
@@ -3734,6 +3750,7 @@ namespace RuneUO.Game.UI.Gumps
                     _auraMouse.IsChecked = true;
                     _partyAura.IsChecked = true;
                     _animatedWaterEffect.IsChecked = false;
+                    _smoothWorldTextures.IsChecked = false;
                     _partyAuraColorPickerBox.Hue = 0x0044;
 
                     break;
@@ -4173,6 +4190,7 @@ namespace RuneUO.Game.UI.Gumps
 
             _currentProfile.AuraOnMouse = _auraMouse.IsChecked;
             _currentProfile.AnimatedWaterEffect = _animatedWaterEffect.IsChecked;
+            _currentProfile.SmoothWorldTextures = _smoothWorldTextures.IsChecked;
             _currentProfile.PartyAura = _partyAura.IsChecked;
             _currentProfile.PartyAuraHue = _partyAuraColorPickerBox.Hue;
             _currentProfile.HideChatGradient = _hideChatGradient.IsChecked;

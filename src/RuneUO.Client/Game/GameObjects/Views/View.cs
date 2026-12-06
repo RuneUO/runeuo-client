@@ -29,23 +29,6 @@ namespace RuneUO.Game.GameObjects
 
         public abstract bool Draw(UltimaBatcher2D batcher, int posX, int posY, float depth);
 
-        private static uint _wetWaveTicks = uint.MaxValue;
-        private static float _wetSin, _wetCos;
-
-        // Same for every wet tile in a frame, so compute it once.
-        protected static void GetWetWave(out float sin, out float cos)
-        {
-            if (_wetWaveTicks != Time.Ticks)
-            {
-                _wetWaveTicks = Time.Ticks;
-                _wetSin = (float)Math.Sin(Time.Ticks / 1000f);
-                _wetCos = (float)Math.Cos(Time.Ticks / 1000f);
-            }
-
-            sin = _wetSin;
-            cos = _wetCos;
-        }
-
         protected static Point GetArtOffset(ushort graphic)
         {
             ref readonly var artInfo = ref Client.Game.UO.Arts.GetArt(graphic);
@@ -116,8 +99,7 @@ namespace RuneUO.Game.GameObjects
             int x,
             int y,
             Vector3 hue,
-            float depth,
-            bool isWet = false
+            float depth
         )
         {
             ref readonly var artInfo = ref Client.Game.UO.Arts.GetArt(graphic);
@@ -131,37 +113,7 @@ namespace RuneUO.Game.GameObjects
                 x -= index.Width;
                 y -= index.Height;
 
-                var pos = new Vector2(x, y);
-                var scale = Vector2.One;
-                if (isWet)
-                {
-                    batcher.Draw(
-                        artInfo.Texture,
-                        pos,
-                        artInfo.UV,
-                        hue,
-                        0f,
-                        Vector2.Zero,
-                        scale,
-                        SpriteEffects.None,
-                        depth + 0.5f
-                    );
-
-                    GetWetWave(out float sin, out float cos);
-                    scale = new Vector2(1.1f + sin * 0.1f, 1.1f + cos * 0.5f * 0.1f);
-                }
-
-                batcher.Draw(
-                    artInfo.Texture,
-                    pos,
-                    artInfo.UV,
-                    hue,
-                    0f,
-                    Vector2.Zero,
-                    scale,
-                    SpriteEffects.None,
-                    depth + 0.5f
-                );
+                batcher.Draw(artInfo.Texture, new Vector2(x, y), artInfo.UV, hue, depth + 0.5f);
             }
         }
 
@@ -261,36 +213,7 @@ namespace RuneUO.Game.GameObjects
                     batcher.DrawShadow(artInfo.Texture, pos, artInfo.UV, false, depth + 0.25f);
                 }
 
-                var scale = Vector2.One;
-                if (isWet)
-                {
-                    batcher.Draw(
-                        artInfo.Texture,
-                        pos,
-                        artInfo.UV,
-                        hue,
-                        0f,
-                        Vector2.Zero,
-                        scale,
-                        SpriteEffects.None,
-                        depth + 0.5f
-                    );
-
-                    GetWetWave(out float sin, out float cos);
-                    scale = new Vector2(1.1f + sin * 0.1f, 1.1f + cos * 0.5f * 0.1f);
-                }
-
-                batcher.Draw(
-                    artInfo.Texture,
-                    pos,
-                    artInfo.UV,
-                    hue,
-                    0f,
-                    Vector2.Zero,
-                    scale,
-                    SpriteEffects.None,
-                    depth + 0.5f
-                );
+                batcher.Draw(artInfo.Texture, pos, artInfo.UV, hue, depth + 0.5f, wet: isWet);
             }
         }
     }

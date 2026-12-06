@@ -1020,6 +1020,7 @@ namespace RuneUO.Game.Scenes
 
             batcher.Begin(null, matrix);
             batcher.SetBrightlight(ProfileManager.CurrentProfile.TerrainShadowsLevel * 0.1f);
+            batcher.SetWaterAnimation(ProfileManager.CurrentProfile.AnimatedWaterEffect, _offset.X, _offset.Y, Time.Ticks);
 
             if (ProfileManager.CurrentProfile.UseCircleOfTransparency
                 && ProfileManager.CurrentProfile.CircleOfTransparencyType != 1) // gradient mode uses CPU alpha, not shader
@@ -1068,6 +1069,7 @@ namespace RuneUO.Game.Scenes
             batcher.SetStencil(null);
             batcher.SetCircleOfTransparencyRadius(0f);
             batcher.End();
+            batcher.SetWaterAnimation(false);
 
             int flushes = batcher.FlushesDone;
             int switches = batcher.TextureSwitches;

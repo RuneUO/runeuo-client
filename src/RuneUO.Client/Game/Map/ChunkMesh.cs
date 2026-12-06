@@ -105,7 +105,6 @@ namespace RuneUO.Game.Map
 
         public bool IsDirty = true;
 
-        private bool _animatedWaterEffect;
         private TextureBucketTracker _landBuckets = new(16);
         private TextureBucketTracker _staticsBuckets = new(32);
 
@@ -125,8 +124,6 @@ namespace RuneUO.Game.Map
             var profile = ProfileManager.CurrentProfile;
             if (profile == null)
                 return;
-
-            _animatedWaterEffect = profile.AnimatedWaterEffect;
 
             // Pass 1: count sprites per texture
             _landBuckets.Clear();
@@ -224,9 +221,6 @@ namespace RuneUO.Game.Map
             if (!land.AllowedToDraw || land.IsDestroyed)
                 return;
 
-            if (_animatedWaterEffect && land.TileData.IsWet)
-                return;
-
             Texture2D texture;
             if (land.IsStretched)
             {
@@ -295,9 +289,6 @@ namespace RuneUO.Game.Map
             if (!land.AllowedToDraw || land.IsDestroyed)
                 return;
 
-            if (_animatedWaterEffect && land.TileData.IsWet)
-                return;
-
             ushort hue = land.Hue;
             Vector3 hueVec;
             if (hue != 0)
@@ -342,7 +333,8 @@ namespace RuneUO.Game.Map
                         ref land.NormalLeft,
                         ref land.NormalBottom,
                         hueVec,
-                        depth
+                        depth,
+                        land.TileData.IsWet
                     );
                     land.InChunkMesh = true;
                 }
@@ -354,7 +346,7 @@ namespace RuneUO.Game.Map
                         int idx = _landBuckets.GetNextIndex(artInfo.Texture);
                         land.MeshSpriteIndex = idx;
                         Land.WriteQuadAt(idx, artInfo.Texture, artInfo.UV,
-                            baseX, baseY + (land.Z << 2), hueVec, depth);
+                            baseX, baseY + (land.Z << 2), hueVec, depth, wet: land.TileData.IsWet);
                         land.InChunkMesh = true;
                     }
                 }
@@ -366,7 +358,7 @@ namespace RuneUO.Game.Map
                 {
                     int idx = _landBuckets.GetNextIndex(artInfo.Texture);
                     land.MeshSpriteIndex = idx;
-                    Land.WriteQuadAt(idx, artInfo.Texture, artInfo.UV, baseX, baseY, hueVec, depth);
+                    Land.WriteQuadAt(idx, artInfo.Texture, artInfo.UV, baseX, baseY, hueVec, depth, wet: land.TileData.IsWet);
                     land.InChunkMesh = true;
                 }
             }
@@ -438,7 +430,7 @@ namespace RuneUO.Game.Map
 
             int idx = _staticsBuckets.GetNextIndex(artInfo.Texture);
             obj.MeshSpriteIndex = idx;
-            Statics.WriteQuadAt(idx, artInfo.Texture, artInfo.UV, posX, posY, hueVec, depth);
+            Statics.WriteQuadAt(idx, artInfo.Texture, artInfo.UV, posX, posY, hueVec, depth, wet: itemData.IsWet);
             obj.InChunkMesh = true;
         }
 
@@ -449,7 +441,7 @@ namespace RuneUO.Game.Map
             ref YOffsets yOffsets,
             ref Vector3 normalTop, ref Vector3 normalRight,
             ref Vector3 normalLeft, ref Vector3 normalBottom,
-            Vector3 hue, float depth)
+            Vector3 hue, float depth, bool wet)
         {
             ref var vertex = ref Land.Vertices[index];
 
@@ -461,16 +453,14 @@ namespace RuneUO.Game.Map
 
             vertex.TextureCoordinate0.X = sourceX;
             vertex.TextureCoordinate0.Y = sourceY;
-            vertex.TextureCoordinate0.Z = 0;
             vertex.TextureCoordinate1.X = sourceW + sourceX;
             vertex.TextureCoordinate1.Y = sourceY;
-            vertex.TextureCoordinate1.Z = 0;
             vertex.TextureCoordinate2.X = sourceX;
             vertex.TextureCoordinate2.Y = sourceH + sourceY;
-            vertex.TextureCoordinate2.Z = 0;
             vertex.TextureCoordinate3.X = sourceW + sourceX;
             vertex.TextureCoordinate3.Y = sourceH + sourceY;
-            vertex.TextureCoordinate3.Z = 0;
+
+            vertex.SetWaterMask(wet);
 
             vertex.Normal0 = normalTop;
             vertex.Normal1 = normalRight;
