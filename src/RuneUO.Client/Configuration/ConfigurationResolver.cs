@@ -33,22 +33,31 @@ namespace RuneUO.Configuration
                 return null;
             }
 
-            text = Regex.Replace
-            (
-                text,
-                @"(?<!\\)  # lookbehind: Check that previous character isn't a \
-                                                \\         # match a \
-                                                (?!\\)     # lookahead: Check that the following character isn't a \",
-                @"\\",
-                RegexOptions.IgnorePatternWhitespace
-            );
-
             try
             {
                 return JsonSerializer.Deserialize(text, ctx);
             }
             catch (JsonException e)
             {
+                // Older hand-written settings can contain unescaped Windows paths.
+                // Repair those only as a fallback; valid escapes must reach the JSON parser intact.
+                string legacyText = Regex.Replace(text, @"(?<!\\)\\(?!\\)", @"\\");
+
+                if (!string.Equals(text, legacyText, StringComparison.Ordinal))
+                {
+                    try
+                    {
+                        T result = JsonSerializer.Deserialize(legacyText, ctx);
+                        Log.Warn($"Loaded {file} using legacy backslash compatibility.");
+
+                        return result;
+                    }
+                    catch (JsonException)
+                    {
+                        // Neither the original nor the legacy format could be loaded.
+                    }
+                }
+
                 // Keep the broken file for the player instead of overwriting it with defaults.
                 string backup = file + ".corrupt";
 
