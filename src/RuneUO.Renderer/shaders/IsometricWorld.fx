@@ -23,6 +23,8 @@ float4x4 WorldMatrix;
 float2 Viewport;
 float Brightlight;
 float CircleOfTransparencyRadius;
+// xy: projected map offset (before zoom), z: looping phase, w: enabled.
+float4 WaterAnimation;
 
 sampler DrawSampler : register(s0);
 sampler HueSampler0 : register(s1);
@@ -43,6 +45,7 @@ struct PS_INPUT
 	float3 Normal	: TEXCOORD1;
 	float3 Hue		: TEXCOORD2;
 	float3 PixelPos : TEXCOORD3;
+	float2 WaterPos : TEXCOORD4;
 };
 
 float3 get_rgb(float gray, float hue)
@@ -79,7 +82,9 @@ PS_INPUT VertexShaderFunction(VS_INPUT IN)
 {
 	PS_INPUT OUT;
 	
-	OUT.Position = mul(mul(IN.Position, WorldMatrix), MatrixTransform);
+	float4 cameraPosition = mul(IN.Position, WorldMatrix);
+	OUT.Position = mul(cameraPosition, MatrixTransform);
+	OUT.WaterPos = cameraPosition.xy + WaterAnimation.xy;
 	
 	OUT.Position.x -= 0.5 / Viewport.x;
 	OUT.Position.y += 0.5 / Viewport.y;
@@ -188,6 +193,20 @@ float4 PixelShader_Hue(PS_INPUT IN) : COLOR0
 				discard;
 		}
 	}
+
+    // Paint travelling ripples over the original texels. Never move the geometry
+    // or sample outside the atlas entry, so shores and transparent edges stay put.
+    // Preserve explicit hues (selection, out-of-range and death/greyscale).
+    if (WaterAnimation.w > 0.5f && IN.TexCoord.z > 0.5f && (mode == NONE || mode == LAND))
+    {
+        float p = WaterAnimation.z;
+        float bend = 1.0f - abs(2.0f * frac(dot(IN.WaterPos, float2(0.010f, 0.005f)) + p) - 1.0f);
+        float a = 1.0f - abs(2.0f * frac(dot(IN.WaterPos, float2(0.013f, 0.051f)) - p * 3.0f + bend * 0.28f) - 1.0f);
+        float b = 1.0f - abs(2.0f * frac(dot(IN.WaterPos, float2(-0.020f, 0.031f)) - p * 2.0f) - 1.0f);
+        float crest = smoothstep(0.63f, 1.0f, a) * (0.25f + 0.75f * b);
+        color.rgb = saturate(color.rgb * (0.90f + 0.15f * a + 0.05f * b)
+            + float3(0.036f, 0.088f, 0.112f) * crest * color.a);
+    }
 
 	return color * alpha;
 }

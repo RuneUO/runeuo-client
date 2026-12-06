@@ -3,7 +3,6 @@
 using RuneUO.Configuration;
 using RuneUO.Renderer;
 using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Graphics;
 
 namespace RuneUO.Game.GameObjects
 {
@@ -71,64 +70,33 @@ namespace RuneUO.Game.GameObjects
                         ref NormalLeft,
                         ref NormalBottom,
                         hueVec,
-                        depth + 0.5f
+                        depth + 0.5f,
+                        TileData.IsWet
                     );
                 }
                 else
                 {
-                    DrawStatic(
-                        batcher,
-                        Graphic,
-                        posX,
-                        posY,
-                        hueVec,
-                        depth,
-                        ProfileManager.CurrentProfile.AnimatedWaterEffect && TileData.IsWet
-                    );
+                    DrawLandArt(batcher, posX, posY, depth, hueVec);
                 }
             }
             else
             {
-                ref readonly var artInfo = ref Client.Game.UO.Arts.GetLand(Graphic);
-
-                if (artInfo.Texture != null)
-                {
-                    var pos = new Vector2(posX, posY);
-                    var scale = Vector2.One;
-
-                    if (ProfileManager.CurrentProfile.AnimatedWaterEffect && TileData.IsWet)
-                    {
-                        batcher.Draw(
-                            artInfo.Texture,
-                            pos,
-                            artInfo.UV,
-                            hueVec,
-                            0f,
-                            Vector2.Zero,
-                            scale,
-                            SpriteEffects.None,
-                            depth + 0.5f
-                        );
-
-                        GetWetWave(out float sin, out float cos);
-                        scale = new Vector2(1.1f + sin * 0.1f, 1.1f + cos * 0.5f * 0.1f);
-                    }
-
-                    batcher.Draw(
-                        artInfo.Texture,
-                        pos,
-                        artInfo.UV,
-                        hueVec,
-                        0f,
-                        Vector2.Zero,
-                        scale,
-                        SpriteEffects.None,
-                        depth + 0.5f
-                    );
-                }
+                DrawLandArt(batcher, posX, posY, depth, hueVec);
             }
 
             return true;
+        }
+
+        private void DrawLandArt(UltimaBatcher2D batcher, int posX, int posY, float depth, Vector3 hue)
+        {
+            ref readonly var artInfo = ref Client.Game.UO.Arts.GetLand(Graphic);
+            if (artInfo.Texture != null)
+            {
+                batcher.Draw(
+                    artInfo.Texture, new Vector2(posX, posY), artInfo.UV, hue,
+                    depth + 0.5f, wet: TileData.IsWet
+                );
+            }
         }
 
         public override bool CheckMouseSelection()

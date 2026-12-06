@@ -3207,6 +3207,15 @@ namespace RuneUO.Resources {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Post-processing.
+        /// </summary>
+        public static string PostProcessing {
+            get {
+                return ResourceManager.GetString("PostProcessing", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to &lt;&lt;.
         /// </summary>
         public static string Prev {
@@ -3936,6 +3945,15 @@ namespace RuneUO.Resources {
             }
         }
         
+        /// <summary>
+        ///   Looks up a localized string similar to Smooth world textures.
+        /// </summary>
+        public static string SmoothWorldTextures {
+            get {
+                return ResourceManager.GetString("SmoothWorldTextures", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to Sound.
         /// </summary>

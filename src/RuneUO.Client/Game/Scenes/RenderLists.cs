@@ -215,7 +215,7 @@ namespace RuneUO.Game.Scenes
                 result += DrawMeshLayer(batcher, chunk.Mesh.Land);
             batcher.ResetWorldOffset();
 
-            // Draw excluded land tiles (animated water, etc.)
+            // Draw land tiles that could not be cached in a chunk mesh.
             result += DrawRenderList(batcher, _tiles, maxGroundZ);
             result += DrawRenderList(batcher, _stretchedTiles, maxGroundZ);
 

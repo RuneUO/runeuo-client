@@ -160,6 +160,7 @@ namespace RuneUO
             Settings.GlobalSettings.Save();
             Plugin.OnClosing();
 
+            _renderTargets.Dispose();
             UO.Unload();
 
             base.UnloadContent();
@@ -528,7 +529,10 @@ namespace RuneUO
 
             _uoSpriteBatch.GraphicsDevice.SetRenderTarget(null);
 
-            _renderTargets.Draw(_uoSpriteBatch);
+            bool smoothWorldTextures = ProfileManager.CurrentProfile?.SmoothWorldTextures == true
+                                       && Scene is GameScene { IsLoaded: true, IsDestroyed: false }
+                                       && UO.World?.InGame == true;
+            _renderTargets.Draw(_uoSpriteBatch, smoothWorldTextures);
 
             Profiler.ExitContext(Profiler.ProfilerContext.RENDER_FRAME);
             Profiler.EnterContext(Profiler.ProfilerContext.OUT_OF_CONTEXT);
