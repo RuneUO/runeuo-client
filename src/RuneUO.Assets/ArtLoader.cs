@@ -28,9 +28,9 @@ namespace RuneUO.Assets
         /// round: all 16,384 numbers exist and its highest is the last of them, so a land file
         /// here can only ever replace ground the client already draws, never add new ground.
         /// </summary>
-        private readonly Dictionary<int, string> _ourStatics = new Dictionary<int, string>();
+        private readonly LooseAssetCatalog _ourStatics = new();
 
-        private readonly Dictionary<int, string> _ourLand = new Dictionary<int, string>();
+        private readonly LooseAssetCatalog _ourLand = new();
 
         public ArtLoader(UOFileManager fileManager) : base(fileManager)
         {
@@ -38,11 +38,8 @@ namespace RuneUO.Assets
 
 
         public UOFile File => _file;
-
-        public IEnumerable<int> OurStaticIds => _ourStatics.Keys;
-
-        public IEnumerable<int> OurLandIds => _ourLand.Keys;
-
+        public IEnumerable<int> OurStaticIds => _ourStatics.Ids;
+        public IEnumerable<int> OurLandIds => _ourLand.Ids;
 
         public override void Load()
         {
@@ -75,23 +72,21 @@ namespace RuneUO.Assets
         /// A File.Exists per tile would be a disk hit for every square of ground on the screen,
         /// which is several hundred of them, sixty times a second.
         /// </summary>
-        public void LoadOurs()
+        public void LoadOurs() => ReloadOurs();
+
+        public HashSet<int> ReloadOurs()
         {
-            _ourStatics.Clear();
-            _ourLand.Clear();
+            var staticChanges = _ourStatics.Scan(FileManager.BasePath, "Art/Statics", ".art",
+                MAX_STATIC_DATA_INDEX_COUNT - MAX_LAND_DATA_INDEX_COUNT);
+            var changes = _ourLand.Scan(FileManager.BasePath, "Art/Land", ".art", MAX_LAND_DATA_INDEX_COUNT);
 
-            // Two folders and not one, keyed by the numbers a shard author actually types - the
-            // item id a `new Item(0x2818)` uses, and the land tile id. The archive's own indexing
-            // puts statics 0x4000 along from land in a single run, and nobody thinks in those.
-            LooseFiles.Gather(FileManager.BasePath, "Art/Statics", ".art",
-                              MAX_STATIC_DATA_INDEX_COUNT - MAX_LAND_DATA_INDEX_COUNT, _ourStatics);
-
-            LooseFiles.Gather(FileManager.BasePath, "Art/Land", ".art", MAX_LAND_DATA_INDEX_COUNT, _ourLand);
+            foreach (int id in staticChanges)
+                changes.Add(id + MAX_LAND_DATA_INDEX_COUNT);
 
             if (_ourStatics.Count > 0 || _ourLand.Count > 0)
-            {
                 Log.Trace($"{_ourStatics.Count} static(s) and {_ourLand.Count} land tile(s) of our own");
-            }
+
+            return changes;
         }
 
         /// <summary>
@@ -100,12 +95,10 @@ namespace RuneUO.Assets
         /// The file carries its own size, which is not a format of our own - it is exactly what
         /// the archive stores, header and all, so the reader below is the archive's reader.
         /// </summary>
-        private static uint[] OurArt(string path, out short width, out short height)
+        private static uint[] OurArt(string path, byte[] raw, out short width, out short height)
         {
             width = 0;
             height = 0;
-
-            var raw = LooseFiles.Read(path);
 
             if (raw == null || raw.Length < 8)
             {
@@ -147,10 +140,8 @@ namespace RuneUO.Assets
         }
 
         /// <summary>One land tile of ours: 1,012 pixels of diamond and nothing else.</summary>
-        private static uint[] OurLand(string path)
+        private static uint[] OurLand(string path, byte[] raw)
         {
-            var raw = LooseFiles.Read(path);
-
             if (raw == null)
             {
                 return null;
@@ -354,7 +345,9 @@ namespace RuneUO.Assets
             return data;
         }
 
-        public ArtInfo GetArt(uint idx)
+        public ArtInfo GetArt(uint idx) => GetArt(idx, observeLooseFile: false);
+
+        public ArtInfo GetArt(uint idx, bool observeLooseFile)
         {
             var loadLand = idx < MAX_LAND_DATA_INDEX_COUNT;
 
@@ -366,9 +359,9 @@ namespace RuneUO.Assets
             // import shows the old art and a warning instead of a gap in the ground.
             if (loadLand)
             {
-                if (_ourLand.Count > 0 && _ourLand.TryGetValue((int)idx, out string land))
+                if (_ourLand.TryRead((int)idx, observeLooseFile, out string land, out byte[] bytes))
                 {
-                    var mine = OurLand(land);
+                    var mine = OurLand(land, bytes);
 
                     if (mine != null)
                     {
@@ -376,11 +369,10 @@ namespace RuneUO.Assets
                     }
                 }
             }
-            else if (_ourStatics.Count > 0
-                     && _ourStatics.TryGetValue((int)(idx - MAX_LAND_DATA_INDEX_COUNT),
-                                                out string statik))
+            else if (_ourStatics.TryRead((int)(idx - MAX_LAND_DATA_INDEX_COUNT), observeLooseFile,
+                                         out string statik, out byte[] bytes))
             {
-                var mine = OurArt(statik, out var mw, out var mh);
+                var mine = OurArt(statik, bytes, out var mw, out var mh);
 
                 if (mine != null)
                 {

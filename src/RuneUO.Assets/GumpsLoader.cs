@@ -24,7 +24,7 @@ namespace RuneUO.Assets
         /// The archive uses 5,571 of the 65,536 numbers and its highest is 61,728, so there is
         /// plenty of room to put ours somewhere nothing will ever collide with.
         /// </summary>
-        private readonly Dictionary<int, string> _ours = new Dictionary<int, string>();
+        private readonly LooseAssetCatalog _ours = new();
 
         private UOFile _file;
 
@@ -33,8 +33,7 @@ namespace RuneUO.Assets
 
         public bool UseUOPGumps = false;
         public UOFile File => _file;
-
-        public IEnumerable<int> OurIds => _ours.Keys;
+        public IEnumerable<int> OurIds => _ours.Ids;
 
         public override void Load()
         {
@@ -128,16 +127,15 @@ namespace RuneUO.Assets
         ///
         /// A File.Exists per gump would be a disk hit for every frame of every open window.
         /// </summary>
-        public void LoadOurs()
+        public void LoadOurs() => ReloadOurs();
+
+        public HashSet<int> ReloadOurs()
         {
-            _ours.Clear();
-
-            LooseFiles.Gather(FileManager.BasePath, "Gumps", ".gump", MAX_GUMP_DATA_INDEX_COUNT, _ours);
-
+            var changes = _ours.Scan(FileManager.BasePath, "Gumps", ".gump", MAX_GUMP_DATA_INDEX_COUNT);
             if (_ours.Count > 0)
-            {
                 Log.Trace($"{_ours.Count} gump(s) of our own");
-            }
+
+            return changes;
         }
 
         /// <summary>
@@ -149,10 +147,8 @@ namespace RuneUO.Assets
         /// are read by exactly this code a few lines down. Writing it out is a matter of leaving
         /// the size where the reader below already looks for it.
         /// </summary>
-        private GumpInfo ReadOurs(string path)
+        private GumpInfo ReadOurs(string path, byte[] raw)
         {
-            byte[] raw = LooseFiles.Read(path);
-
             if (raw == null)
             {
                 return default;
@@ -185,13 +181,15 @@ namespace RuneUO.Assets
             return Decode(ref reader, w, h, 0);
         }
 
-        public GumpInfo GetGump(uint index)
+        public GumpInfo GetGump(uint index) => GetGump(index, observeLooseFile: false);
+
+        public GumpInfo GetGump(uint index, bool observeLooseFile)
         {
             // Ours first, so a file can correct a gump the archive already has and not only fill
             // a number it lacks.
-            if (_ours.Count > 0 && _ours.TryGetValue((int)index, out string ours))
+            if (_ours.TryRead((int)index, observeLooseFile, out string ours, out byte[] bytes))
             {
-                GumpInfo mine = ReadOurs(ours);
+                GumpInfo mine = ReadOurs(ours, bytes);
 
                 if (mine.Width > 0)
                 {

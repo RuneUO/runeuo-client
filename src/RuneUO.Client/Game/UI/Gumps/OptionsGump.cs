@@ -3259,7 +3259,15 @@ namespace RuneUO.Game.UI.Gumps
                     return;
                 }
 
-                Client.Game.UO.Arts.Reload();
+                var changedArt = Client.Game.UO.Arts.ReloadChangedArt();
+                if (changedArt.Count > 0 && World.Map != null)
+                {
+                    foreach (var chunk in World.Map.GetUsedChunks())
+                    {
+                        if (chunk != null && !chunk.IsDestroyed)
+                            chunk.Mesh.InvalidateArt(chunk, changedArt);
+                    }
+                }
                 Client.Game.UO.Gumps.Reload();
                 Client.Game.UO.Sounds.Reload();
                 Client.Game.UO.FileManager.Clilocs.Reload();

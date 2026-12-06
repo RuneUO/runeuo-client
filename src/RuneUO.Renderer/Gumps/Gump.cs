@@ -1,5 +1,4 @@
 using RuneUO.Assets;
-using System.Collections.Generic;
 using Microsoft.Xna.Framework.Graphics;
 
 namespace RuneUO.Renderer.Gumps
@@ -23,11 +22,7 @@ namespace RuneUO.Renderer.Gumps
 
         public void Reload()
         {
-            // Only ids that were or now are loose files can change. Clearing everything would
-            // upload every gump again into new atlas space that is never freed.
-            var stale = new HashSet<int>(_gumpsLoader.OurIds);
-            _gumpsLoader.LoadOurs();
-            stale.UnionWith(_gumpsLoader.OurIds);
+            var stale = _gumpsLoader.ReloadOurs();
 
             foreach (int id in stale)
             {
@@ -49,7 +44,7 @@ namespace RuneUO.Renderer.Gumps
 
             if (spriteInfo.Texture == null && !_missing[idx])
             {
-                var gumpInfo = _gumpsLoader.GetGump(idx);
+                var gumpInfo = _gumpsLoader.GetGump(idx, observeLooseFile: true);
 
                 // Remember a missing id, or it is looked up again on every frame it is drawn.
                 _missing[idx] = gumpInfo.Pixels.IsEmpty;

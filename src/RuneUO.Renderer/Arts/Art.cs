@@ -31,14 +31,12 @@ namespace RuneUO.Renderer.Arts
             _realArtBounds = new Rectangle[_spriteInfos.Length];
         }
 
-        public void Reload()
+        public void Reload() => ReloadChangedArt();
+
+        public IReadOnlySet<int> ReloadChangedArt()
         {
-            // Only ids that were or now are loose files can change. Clearing everything would
-            // upload every sprite again into new atlas space that is never freed.
-            var stale = new HashSet<int>();
-            CollectOurs(stale);
-            _artLoader.LoadOurs();
-            CollectOurs(stale);
+            // Preserve cached sprites and atlas slots for byte-identical loose files.
+            var stale = _artLoader.ReloadOurs();
 
             foreach (int idx in stale)
             {
@@ -54,16 +52,8 @@ namespace RuneUO.Renderer.Arts
                     _picker.Remove((ulong)(idx - ArtLoader.MAX_LAND_DATA_INDEX_COUNT));
                 }
             }
-        }
 
-        private void CollectOurs(HashSet<int> into)
-        {
-            into.UnionWith(_artLoader.OurLandIds);
-
-            foreach (int id in _artLoader.OurStaticIds)
-            {
-                into.Add(id + ArtLoader.MAX_LAND_DATA_INDEX_COUNT);
-            }
+            return stale;
         }
 
         public ref readonly SpriteInfo GetLand(uint idx)
@@ -84,7 +74,7 @@ namespace RuneUO.Renderer.Arts
 
             if (spriteInfo.Texture == null)
             {
-                var artInfo = _artLoader.GetArt(idx);
+                var artInfo = _artLoader.GetArt(idx, observeLooseFile: true);
 
                 if (artInfo.Pixels.IsEmpty && idx > 0)
                 {
