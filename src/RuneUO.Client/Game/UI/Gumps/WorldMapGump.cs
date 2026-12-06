@@ -16,8 +16,6 @@ using RuneUO.Utility.Logging;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using SDL3;
-using SixLabors.ImageSharp.Formats.Png;
-using SixLabors.ImageSharp.PixelFormats;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -1192,13 +1190,7 @@ namespace RuneUO.Game.UI.Gumps
                 var allZ = new sbyte[size];
                 var staticBlocks = new StaticsBlock[32];
 
-                using var img = new SixLabors.ImageSharp.Image<Byte4>(new SixLabors.ImageSharp.Configuration()
-                {
-                    PreferContiguousImageBuffers = true
-                }, realWidth + OFFSET_PIX, realHeight + OFFSET_PIX);
-
-                img.DangerousTryGetSinglePixelMemory(out var imgBuffer);
-                var imgSpan = imgBuffer.Span;
+                var pixels = new uint[size];
 
                 int bx, by, mapX = 0, mapY = 0, x, y;
 
@@ -1233,7 +1225,7 @@ namespace RuneUO.Game.UI.Gumps
                             {
                                 ushort color = (ushort)(0x8000 | huesLoader.GetRadarColorData(cells[pos].TileID & 0x3FFF));
 
-                                imgSpan[block].PackedValue = HuesHelper.Color16To32(color) | 0xFF_00_00_00;
+                                pixels[block] = HuesHelper.Color16To32(color) | 0xFF_00_00_00;
                                 allZ[block] = cells[pos].Z;
                             }
                         }
@@ -1260,7 +1252,7 @@ namespace RuneUO.Game.UI.Gumps
                                 {
                                     var color = (ushort)(0x8000 | (sb.Hue != 0 ? huesLoader.GetColor16(16384, sb.Hue) : huesLoader.GetRadarColorData(sb.Color + 0x4000)));
 
-                                    imgSpan[block].PackedValue = HuesHelper.Color16To32(color) | 0xFF_00_00_00;
+                                    pixels[block] = HuesHelper.Color16To32(color) | 0xFF_00_00_00;
                                     allZ[block] = sb.Z;
                                 }
                             }
@@ -1290,16 +1282,16 @@ namespace RuneUO.Game.UI.Gumps
                             continue;
                         }
 
-                        ref var cc = ref imgSpan[blockCurrent];
-                        if (cc.PackedValue == 0)
+                        ref var cc = ref pixels[blockCurrent];
+                        if (cc == 0)
                         {
                             continue;
                         }
 
-                        byte r = (byte)(cc.PackedValue & 0xFF);
-                        byte g = (byte)((cc.PackedValue >> 8) & 0xFF);
-                        byte b = (byte)((cc.PackedValue >> 16) & 0xFF);
-                        byte a = (byte)((cc.PackedValue >> 24) & 0xFF);
+                        byte r = (byte)(cc & 0xFF);
+                        byte g = (byte)((cc >> 8) & 0xFF);
+                        byte b = (byte)((cc >> 16) & 0xFF);
+                        byte a = (byte)((cc >> 24) & 0xFF);
 
                         if (r != 0 || g != 0 || b != 0)
                         {
@@ -1316,22 +1308,12 @@ namespace RuneUO.Game.UI.Gumps
                                 b = (byte)Math.Min(0xFF, b * MAG_1);
                             }
 
-                            cc.PackedValue = (uint)(r | (g << 8) | (b << 16) | (a << 24));
+                            cc = (uint)(r | (g << 8) | (b << 16) | (a << 24));
                         }
                     }
                 }
 
-                var imageEncoder = new PngEncoder
-                {
-                    ColorType = PngColorType.Palette,
-                    CompressionLevel = PngCompressionLevel.DefaultCompression,
-                    SkipMetadata = true,
-                    FilterMethod = PngFilterMethod.None,
-                    ChunkFilter = PngChunkFilter.ExcludeAll,
-                    TransparentColorMode = PngTransparentColorMode.Clear,
-                };
-
-                return WorldMapCache.TryWrite(cachePath, isCurrent, stream => img.Save(stream, imageEncoder))
+                return WorldMapCache.TryWrite(cachePath, isCurrent, stream => WorldMapPngWriter.Write(stream, realWidth + OFFSET_PIX, realHeight + OFFSET_PIX, pixels))
                     ? cachePath
                     : null;
             }
