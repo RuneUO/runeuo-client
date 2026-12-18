@@ -1,4 +1,4 @@
-namespace RuneUO.Renderer.Animations
+﻿namespace RuneUO.Renderer.Animations
 {
     public struct AnimationDirection
     {
@@ -7,5 +7,9 @@ namespace RuneUO.Renderer.Animations
         public byte FrameCount;
         public SpriteInfo[] SpriteInfos;
         public bool IsVerdata;
+
+        // Set for a RuneUO pack entry: Size is then uncompressed and StoredSize what is on disk.
+        public RuneUO.IO.CompressionType CompressionType;
+        public uint StoredSize;
     }
 }

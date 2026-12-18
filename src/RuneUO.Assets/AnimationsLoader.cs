@@ -23,7 +23,7 @@ namespace RuneUO.Assets
         [ThreadStatic]
         private static FrameInfo[] _frames;
 
-        private readonly UOFileMul[] _files = new UOFileMul[10];
+        private readonly UOFile[] _files = new UOFile[10];
         private readonly UOFileUop[] _filesUop = new UOFileUop[10];
 
         private readonly Dictionary<ushort, Dictionary<ushort, EquipConvData>> _equipConv = new Dictionary<ushort, Dictionary<ushort, EquipConvData>>();
@@ -59,7 +59,11 @@ namespace RuneUO.Assets
                 var pathmul = FileManager.GetUOFilePath("anim" + (i == 0 ? string.Empty : (i + 1).ToString()) + ".mul");
                 var pathidx = FileManager.GetUOFilePath("anim" + (i == 0 ? string.Empty : (i + 1).ToString()) + ".idx");
 
-                if (File.Exists(pathmul) && File.Exists(pathidx))
+                if (FileManager.TryOpenPack(RpkFormat.Anim(i), out var pack))
+                {
+                    _files[i] = pack;
+                }
+                else if (File.Exists(pathmul) && File.Exists(pathidx))
                 {
                     _files[i] = new UOFileMul(pathmul, pathidx);
                 }
@@ -333,8 +337,14 @@ namespace RuneUO.Assets
             if (animType == AnimationGroupsType.Unknown)
                 animType = mobInfo.Type != AnimationGroupsType.Unknown ? mobInfo.Type : CalculateTypeByGraphic(body, fileIndex);
 
-            var fileIdx = _files[fileIndex].IdxFile;
             var offsetAddress = CalculateOffset(body, animType, flags, out var actionCount);
+
+            if (_files[fileIndex] is UOFileRpk pack)
+            {
+                return PackDirections(pack, fileIndex, offsetAddress, actionCount * MAX_DIRECTIONS);
+            }
+
+            var fileIdx = ((UOFileMul)_files[fileIndex]).IdxFile;
 
             var offset = fileIdx.Position + offsetAddress;
             var end = fileIdx.Position + fileIdx.Length;
@@ -369,6 +379,46 @@ namespace RuneUO.Assets
             if (fileIndex == 0)
             {
                 ApplyVerdataPatches(directions, offsetAddress / sizeof(AnimIdxBlock));
+            }
+
+            return directions;
+        }
+
+        // A pack's entries are anim.idx's records, one for one.
+        private ReadOnlySpan<AnimationDirection> PackDirections(UOFileRpk pack, int fileIndex, long offsetAddress, int size)
+        {
+            long first = offsetAddress / sizeof(AnimIdxBlock);
+
+            if (first >= pack.Entries.Length || first + size > pack.Entries.Length)
+            {
+                return VerdataOnlyDirections(fileIndex, offsetAddress, size);
+            }
+
+            var directions = new AnimationDirection[size];
+
+            for (var i = 0; i < directions.Length; ++i)
+            {
+                ref readonly var e = ref pack.Entries[first + i];
+                ref var dir = ref directions[i];
+
+                if (e.Length <= 0)
+                {
+                    dir.Position = 0xFFFF_FFFF;
+                    dir.Size = 0xFFFF_FFFF;
+                    dir.UncompressedSize = (uint)UOFileRpk.Extra(in e);
+                    continue;
+                }
+
+                dir.Position = (uint)e.Offset;
+                dir.Size = (uint)e.Length;
+                dir.StoredSize = (uint)e.StoredLength;
+                dir.UncompressedSize = (uint)UOFileRpk.Extra(in e);
+                dir.CompressionType = e.CompressionFlag;
+            }
+
+            if (fileIndex == 0)
+            {
+                ApplyVerdataPatches(directions, first);
             }
 
             return directions;
@@ -925,7 +975,7 @@ namespace RuneUO.Assets
 
                 animSeq.Read(buf.AsSpan(0, entry.Length));
                 var reader = new StackDataReader(buf);
-                if (entry.CompressionFlag >= CompressionType.Zlib)
+                if (entry.CompressionFlag != CompressionType.None && !entry.CompressionFlag.IsPacked())
                 {
                     if (dbuf.Length < entry.DecompressedLength)
                         dbuf = new byte[entry.DecompressedLength];
@@ -1318,7 +1368,7 @@ namespace RuneUO.Assets
 
             var reader = new StackDataReader(buf);
 
-            if (index.CompressionType >= CompressionType.Zlib)
+            if (index.CompressionType != CompressionType.None && !index.CompressionType.IsPacked())
             {
                 var dbuf = new byte[(int)index.UncompressedSize];
                 var result = ZLib.Decompress(buf, dbuf);
@@ -1480,15 +1530,32 @@ namespace RuneUO.Assets
             // anim*.mul contains no bytes for them at all.
             var file = isVerdata ? FileManager.Verdata?.File : _files[fileIndex];
 
-            if (file == null || index.Position + index.Size > file.Length)
+            uint onDisk = index.CompressionType.IsPacked() ? index.StoredSize : index.Size;
+
+            if (file == null || index.Position + onDisk > file.Length)
             {
                 return Span<FrameInfo>.Empty;
             }
 
-            // TODO: check if UOFileIndex works
-            file.Seek(index.Position, SeekOrigin.Begin);
-            var buf = new byte[index.Size];
-            file.Read(buf);
+            byte[] buf = new byte[index.Size];
+
+            if (!isVerdata && index.CompressionType.IsPacked())
+            {
+                var entry = new UOFileIndex(file, index.Position, (int)index.Size, (int)index.Size, index.CompressionType)
+                {
+                    StoredLength = (int)index.StoredSize
+                };
+
+                if (!file.ReadEntry(in entry, buf))
+                {
+                    return Span<FrameInfo>.Empty;
+                }
+            }
+            else
+            {
+                file.Seek(index.Position, SeekOrigin.Begin);
+                file.Read(buf);
+            }
 
             var reader = new StackDataReader(buf);
             var palette = MemoryMarshal.Cast<byte, ushort>(reader.Buffer.Slice(reader.Position, 512));
@@ -1648,6 +1715,9 @@ namespace RuneUO.Assets
             public uint Size;
             public uint UncompressedSize;
             public CompressionType CompressionType;
+
+            // Bytes in the pack when CompressionType is packed (Zstd, Lz4); Size is then the uncompressed size.
+            public uint StoredSize;
 
             /// <summary>
             /// The block comes from a verdata.mul patch (FileID 6) and is not inside anim*.mul.

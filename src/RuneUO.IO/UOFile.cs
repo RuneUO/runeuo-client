@@ -48,6 +48,16 @@ namespace RuneUO.IO
         {
         }
 
+        /// <summary>
+        /// An entry's bytes as the loaders know them, uncompressed; dest is entry.Length long.
+        /// </summary>
+        public virtual bool ReadEntry(ref readonly UOFileIndex entry, Span<byte> dest)
+        {
+            Seek(entry.Offset, SeekOrigin.Begin);
+
+            return Read(dest) == dest.Length;
+        }
+
         public override void Dispose()
         {
             base.Dispose();
