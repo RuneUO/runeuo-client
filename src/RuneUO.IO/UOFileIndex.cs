@@ -41,6 +41,9 @@ namespace RuneUO.IO
         public ushort Hue;
         public sbyte AnimOffset;
 
+        // Bytes on disk when CompressionFlag is packed (Zstd, Lz4); Length is then the uncompressed size.
+        public int StoredLength;
+
 
         public static UOFileIndex Invalid = new UOFileIndex
         (

@@ -8,16 +8,23 @@ namespace RuneUO.Assets
 {
     public sealed class LightsLoader : UOFileLoader
     {
-        private UOFileMul _file;
+        private UOFile _file;
 
         public const int MAX_LIGHTS_DATA_INDEX_COUNT = 100;
 
         public LightsLoader(UOFileManager fileManager) : base(fileManager) { }
 
-        public UOFileMul File => _file;
+        public UOFile File => _file;
 
         public override void Load()
         {
+            if (FileManager.TryOpenPack(RpkFormat.LIGHTS, out var pack))
+            {
+                _file = pack;
+
+                return;
+            }
+
             string path = FileManager.GetUOFilePath("light.mul");
             string pathidx = FileManager.GetUOFilePath("lightidx.mul");
 
@@ -37,8 +44,22 @@ namespace RuneUO.Assets
                 return default;
             }
 
-            _file.Seek(entry.Offset, System.IO.SeekOrigin.Begin);
             var buffer = new uint[entry.Width * entry.Height];
+            byte[] raw = null;
+
+            if (entry.CompressionFlag.IsPacked())
+            {
+                raw = new byte[entry.Length];
+
+                if (raw.Length < buffer.Length || !_file.ReadEntry(in entry, raw))
+                {
+                    return default;
+                }
+            }
+            else
+            {
+                _file.Seek(entry.Offset, System.IO.SeekOrigin.Begin);
+            }
 
             for (int i = 0; i < entry.Height; i++)
             {
@@ -46,7 +67,7 @@ namespace RuneUO.Assets
 
                 for (int j = 0; j < entry.Width; j++)
                 {
-                    ushort val = _file.ReadUInt8();
+                    ushort val = raw != null ? raw[pos + j] : _file.ReadUInt8();
                     // Light can be from -31 to 31. When they are below 0 they are bit inverted
                     if (val > 0x1F)
                     {

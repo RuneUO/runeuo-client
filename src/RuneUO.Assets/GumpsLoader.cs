@@ -39,7 +39,13 @@ namespace RuneUO.Assets
         {
             string path = FileManager.GetUOFilePath("gumpartLegacyMUL.uop");
 
-            if (FileManager.IsUOPInstallation && System.IO.File.Exists(path))
+            if (FileManager.TryOpenPack(RpkFormat.GUMPS, out var pack))
+            {
+                // The status gump's layout follows the art, so a pack keeps its source's.
+                _file = pack;
+                UseUOPGumps = pack.SourceWasUop;
+            }
+            else if (FileManager.IsUOPInstallation && System.IO.File.Exists(path))
             {
                 _file = new UOFileUop(path, "build/gumpartlegacymul/{0:D8}.tga", true);
                 UseUOPGumps = true;
@@ -64,7 +70,10 @@ namespace RuneUO.Assets
                 UseUOPGumps = false;
             }
 
-            _file.FillEntries();
+            if (_file is not UOFileRpk)
+            {
+                _file.FillEntries();
+            }
 
             LoadOurs();
 
@@ -213,16 +222,26 @@ namespace RuneUO.Assets
             if (entry.File != null)
                 file = entry.File;
 
-            file.Seek(entry.Offset, SeekOrigin.Begin);
-
             var buf = new byte[entry.Length];
-            file.Read(buf);
+
+            if (entry.CompressionFlag.IsPacked())
+            {
+                if (!file.ReadEntry(in entry, buf))
+                {
+                    return default;
+                }
+            }
+            else
+            {
+                file.Seek(entry.Offset, SeekOrigin.Begin);
+                file.Read(buf);
+            }
 
             var reader = new StackDataReader(buf);
             var w = (uint)entry.Width;
             var h = (uint)entry.Height;
 
-            if (entry.CompressionFlag >= CompressionType.Zlib)
+            if (entry.CompressionFlag != CompressionType.None && !entry.CompressionFlag.IsPacked())
             {
                 var dbuf = new byte[entry.DecompressedLength];
                 var result = RuneUO.Utility.ZLib.Decompress(reader.Buffer.Slice(reader.Position), dbuf);

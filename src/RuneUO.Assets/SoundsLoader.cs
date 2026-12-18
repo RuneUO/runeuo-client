@@ -44,7 +44,11 @@ namespace RuneUO.Assets
         {
             string path = FileManager.GetUOFilePath("soundLegacyMUL.uop");
 
-            if (FileManager.IsUOPInstallation && File.Exists(path))
+            if (FileManager.TryOpenPack(RpkFormat.SOUNDS, out var pack))
+            {
+                _file = pack;
+            }
+            else if (FileManager.IsUOPInstallation && File.Exists(path))
             {
                 _file = new UOFileUop(path, "build/soundlegacymul/{0:D8}.dat");
             }
@@ -63,7 +67,10 @@ namespace RuneUO.Assets
                 }
             }
 
-            _file.FillEntries();
+            if (_file is not UOFileRpk)
+            {
+                _file.FillEntries();
+            }
 
             LoadOurs();
 
@@ -121,6 +128,9 @@ namespace RuneUO.Assets
             }
 
             path = FileManager.GetUOFilePath(FileManager.Version >= ClientVersion.CV_4011C ?  @"Music/Digital/Config.txt" : @"Music/Config.txt");
+
+            // Static, so a second load (another file manager) starts over instead of adding twice.
+            _musicData.Clear();
 
             if (File.Exists(path))
             {
@@ -330,6 +340,22 @@ namespace RuneUO.Assets
             ref var entry = ref _file.GetValidRefEntry(sound);
             if (entry.Length <= 0)
                 return false;
+
+            if (entry.CompressionFlag.IsPacked())
+            {
+                if (entry.Length < 40)
+                    return false;
+
+                var all = new byte[entry.Length];
+
+                if (!_file.ReadEntry(in entry, all))
+                    return false;
+
+                name = Encoding.UTF8.GetString(all, 0, 40);
+                data = all.AsSpan(40).ToArray();
+
+                return true;
+            }
 
             _file.Seek(entry.Offset, SeekOrigin.Begin);
 

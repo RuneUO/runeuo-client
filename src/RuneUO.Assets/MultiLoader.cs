@@ -56,7 +56,7 @@ namespace RuneUO.Assets
             var reader = new StackDataReader(buf);
             if (file is UOFileUop)
             {
-                if (entry.CompressionFlag >= CompressionType.Zlib)
+                if (entry.CompressionFlag != CompressionType.None && !entry.CompressionFlag.IsPacked())
                 {
                     var dbuf = new byte[entry.DecompressedLength];
                     var result = ZLib.Decompress(buf, dbuf);

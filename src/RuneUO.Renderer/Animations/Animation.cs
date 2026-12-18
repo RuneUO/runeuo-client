@@ -1,4 +1,4 @@
-using Microsoft.Xna.Framework;
+﻿using Microsoft.Xna.Framework;
 using System;
 using System.Runtime.CompilerServices;
 using RuneUO.Assets;
@@ -205,6 +205,8 @@ namespace RuneUO.Renderer.Animations
                                 index.Groups[i].Direction[d].Address = animIdx.Position;
                                 index.Groups[i].Direction[d].Size = /*index.FileIndex > 0 ? Math.Max(1, animIdx.Size) :*/ animIdx.Size;
                                 index.Groups[i].Direction[d].IsVerdata = animIdx.IsVerdata;
+                                index.Groups[i].Direction[d].CompressionType = animIdx.CompressionType;
+                                index.Groups[i].Direction[d].StoredSize = animIdx.StoredSize;
                             }
                         }
 
@@ -327,6 +329,8 @@ namespace RuneUO.Renderer.Animations
                     {
                         Position = groupObj.Direction[dir].Address,
                         Size = groupObj.Direction[dir].Size,
+                        CompressionType = groupObj.Direction[dir].CompressionType,
+                        StoredSize = groupObj.Direction[dir].StoredSize
                     };
 
                     frames = _animationLoader.ReadMULAnimationFrames(index.FileIndex, ff, groupObj.Direction[dir].IsVerdata);

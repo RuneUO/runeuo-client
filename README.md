@@ -37,6 +37,19 @@ Folder and file names are matched ignoring case on every platform. Invalid files
 
 Other changes over ClassicUO include animations stored only in `verdata.mul`, additional mount mappings and fixes to tiled buttons and map patches. See the commit history for details.
 
+# Packed files (.rpk)
+RuneUO also reads its own pack format, which keeps the same data in less space. A pack replaces one family of files: `art.rpk`, `gumpart.rpk`, `texmaps.rpk`, `light.rpk`, `sound.rpk` and `anim.rpk`…`anim10.rpk`. When a pack is present it is read instead of the MUL/UOP files; without it, or if it can't be read, the client uses the original files. Loose shard assets still come first.
+
+Each entry is compressed on its own (LZ4 by default, zstd optional) and identical entries are stored once, so the client still reads any single sprite without touching the rest. `tools/RuneUO.Pack` builds the packs and proves they decode exactly like the originals:
+
+```
+dotnet run -c Release --project tools/RuneUO.Pack -- pack   <uo dir> [--out <dir>] [--codec lz4|zstd]
+dotnet run -c Release --project tools/RuneUO.Pack -- verify <uo dir> [--packs <dir>]
+dotnet run -c Release --project tools/RuneUO.Pack -- bench  <uo dir> [--packs <dir>] [--cold yes]
+```
+
+The format is described in [tools/RuneUO.Pack/README.md](tools/RuneUO.Pack/README.md).
+
 # Build
 ```
 git clone --recursive https://github.com/RuneUO/runeuo-client.git
@@ -85,6 +98,10 @@ ClassicUO itself was written using these projects as reference:
 
 Backend:
 * [FNA](https://github.com/FNA-XNA/FNA)
+
+Packed files:
+* [K4os.Compression.LZ4](https://github.com/MiloszKrajewski/K4os.Compression.LZ4)
+* [ZstdSharp](https://github.com/oleg-st/ZstdSharp)
 
 # Legal
 This work is released under the BSD 2-Clause license, see [LICENSE.md](LICENSE.md). The original ClassicUO copyright notice is retained as required by the license, in the source files and in every release package, which ships `LICENSE.md` next to the binaries.

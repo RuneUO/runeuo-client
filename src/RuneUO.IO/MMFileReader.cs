@@ -9,6 +9,7 @@ namespace RuneUO.IO
         private readonly MemoryMappedViewAccessor _accessor;
         private readonly MemoryMappedFile _mmf;
         private readonly BinaryReader _file;
+        private readonly unsafe byte* _base;
 
         public MMFileReader(FileStream stream) : base(stream)
         {
@@ -36,6 +37,7 @@ namespace RuneUO.IO
                 {
                     byte* ptr = null;
                     _accessor.SafeMemoryMappedViewHandle.AcquirePointer(ref ptr);
+                    _base = ptr;
                     _file = new BinaryReader(new UnmanagedMemoryStream(ptr, Length));
                 }
             }
@@ -48,6 +50,9 @@ namespace RuneUO.IO
         }
 
         public override BinaryReader Reader => _file;
+
+        // Start of the mapped view, null for an empty file.
+        protected unsafe byte* BasePointer => _base;
 
         public override void Dispose()
         {

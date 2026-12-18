@@ -45,7 +45,11 @@ namespace RuneUO.Assets
         {
             string filePath = FileManager.GetUOFilePath("artLegacyMUL.uop");
 
-            if (FileManager.IsUOPInstallation && System.IO.File.Exists(filePath))
+            if (FileManager.TryOpenPack(RpkFormat.ART, out var pack))
+            {
+                _file = pack;
+            }
+            else if (FileManager.IsUOPInstallation && System.IO.File.Exists(filePath))
             {
                 _file = new UOFileUop(filePath, "build/artlegacymul/{0:D8}.tga");
             }
@@ -60,7 +64,10 @@ namespace RuneUO.Assets
                 }
             }
 
-            _file.FillEntries();
+            if (_file is not UOFileRpk)
+            {
+                _file.FillEntries();
+            }
 
             LoadOurs();
         }
@@ -175,9 +182,22 @@ namespace RuneUO.Assets
             if (entry.File != null)
                 file = entry.File;
 
-            file.Seek(entry.Offset, SeekOrigin.Begin);
-
             var raw = new byte[2024];
+
+            if (entry.CompressionFlag.IsPacked())
+            {
+                if (entry.Length < raw.Length || !file.ReadEntry(in entry, raw))
+                {
+                    width = 0;
+                    height = 0;
+
+                    return Array.Empty<uint>();
+                }
+
+                return Diamond(raw);
+            }
+
+            file.Seek(entry.Offset, SeekOrigin.Begin);
             file.Read(raw);
 
             return Diamond(raw);
@@ -241,16 +261,37 @@ namespace RuneUO.Assets
             if (entry.File != null)
                 file = entry.File;
 
-            file.Seek(entry.Offset, SeekOrigin.Begin);
+            uint[] pixels;
 
-            var flags = file.ReadUInt32();
-            width = file.ReadInt16();
-            height = file.ReadInt16();
+            if (entry.CompressionFlag.IsPacked())
+            {
+                var all = new byte[entry.Length];
 
-            var buf = new byte[entry.Length];
-            file.Read(buf);
+                if (all.Length < 8 || !file.ReadEntry(in entry, all))
+                {
+                    width = 0;
+                    height = 0;
 
-            var pixels = Runs(buf, width, height);
+                    return Array.Empty<uint>();
+                }
+
+                width = (short)(all[4] | (all[5] << 8));
+                height = (short)(all[6] | (all[7] << 8));
+                pixels = Runs(all.AsSpan(8), width, height);
+            }
+            else
+            {
+                file.Seek(entry.Offset, SeekOrigin.Begin);
+
+                var flags = file.ReadUInt32();
+                width = file.ReadInt16();
+                height = file.ReadInt16();
+
+                var buf = new byte[entry.Length];
+                file.Read(buf);
+
+                pixels = Runs(buf, width, height);
+            }
 
             if (pixels == null)
             {
@@ -274,14 +315,14 @@ namespace RuneUO.Assets
         /// stores no transparent pixel at all, which is why a tree costs so much less than the
         /// box it stands in.
         /// </summary>
-        internal static uint[] Runs(byte[] buf, short width, short height)
+        internal static uint[] Runs(ReadOnlySpan<byte> buf, short width, short height)
         {
             if (width <= 0 || height <= 0)
             {
                 return null;
             }
 
-            var words = MemoryMarshal.Cast<byte, ushort>(buf.AsSpan());
+            var words = MemoryMarshal.Cast<byte, ushort>(buf);
 
             if (words.Length < height)
             {

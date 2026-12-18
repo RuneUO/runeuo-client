@@ -9,7 +9,17 @@ namespace RuneUO.IO
     {
         None,
         Zlib,
-        ZlibBwt = 3
+        ZlibBwt = 3,
+
+        // Only in RuneUO packs (.rpk), never in a UOP.
+        Zstd = 0x100,
+        Lz4 = 0x101
+    }
+
+    public static class CompressionTypeExtensions
+    {
+        /// <summary>A RuneUO pack entry that is read through UOFile.ReadEntry.</summary>
+        public static bool IsPacked(this CompressionType c) => c is CompressionType.Zstd or CompressionType.Lz4;
     }
 
     public sealed class UOFileUop : UOFile

@@ -17,14 +17,22 @@ namespace RuneUO.Assets
 
         public override void Load()
         {
-            string path = FileManager.GetUOFilePath("texmaps.mul");
-            string pathidx = FileManager.GetUOFilePath("texidx.mul");
+            if (FileManager.TryOpenPack(RpkFormat.TEXMAPS, out var pack))
+            {
+                _file = pack;
+            }
+            else
+            {
+                string path = FileManager.GetUOFilePath("texmaps.mul");
+                string pathidx = FileManager.GetUOFilePath("texidx.mul");
 
-            FileSystemHelper.EnsureFileExists(path);
-            FileSystemHelper.EnsureFileExists(pathidx);
+                FileSystemHelper.EnsureFileExists(path);
+                FileSystemHelper.EnsureFileExists(pathidx);
 
-            _file = new UOFileMul(path, pathidx);
-            _file.FillEntries();
+                _file = new UOFileMul(path, pathidx);
+                _file.FillEntries();
+            }
+
             string pathdef = FileManager.GetUOFilePath("TexTerr.def");
 
             if (System.IO.File.Exists(pathdef))
@@ -72,9 +80,32 @@ namespace RuneUO.Assets
                 return default;
             }
 
-            _file.Seek(entry.Offset, SeekOrigin.Begin);
             var size = entry.Length == 0x2000 ? 64 : 128;
             var data = new uint[size * size];
+
+            if (entry.CompressionFlag.IsPacked())
+            {
+                var raw = new byte[entry.Length];
+
+                if (raw.Length < data.Length * 2 || !_file.ReadEntry(in entry, raw))
+                {
+                    return default;
+                }
+
+                for (int i = 0, at = 0; i < data.Length; ++i, at += 2)
+                {
+                    data[i] = HuesHelper.Color16To32((ushort)(raw[at] | (raw[at + 1] << 8))) | 0xFF_00_00_00;
+                }
+
+                return new TexmapInfo()
+                {
+                    Pixels = data,
+                    Width = size,
+                    Height = size
+                };
+            }
+
+            _file.Seek(entry.Offset, SeekOrigin.Begin);
 
             for (int i = 0; i < size; ++i)
             {

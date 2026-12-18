@@ -101,6 +101,48 @@ namespace RuneUO.Assets
             StringDictionary.Dispose();
         }
 
+        /// <summary>Read RuneUO packs (.rpk) where present; off reads only the original files.</summary>
+        public bool UsePacks { get; set; } = true;
+
+        /// <summary>
+        /// The pack that replaces a family of files, if there is a readable one. A broken pack is
+        /// logged and skipped, so the original files are used as if it were not there.
+        /// </summary>
+        public bool TryOpenPack(string name, out UOFileRpk pack)
+        {
+            pack = null;
+
+            if (!UsePacks)
+            {
+                return false;
+            }
+
+            string path = GetUOFilePath(name);
+
+            if (!File.Exists(path))
+            {
+                return false;
+            }
+
+            UOFileRpk rpk = null;
+
+            try
+            {
+                rpk = new UOFileRpk(path);
+                rpk.FillEntries();
+                pack = rpk;
+
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+            {
+                rpk?.Dispose();
+                Log.Warn($"{name} can't be read, using the original files: {ex.Message}");
+
+                return false;
+            }
+        }
+
         public string GetUOFilePath(string file)
         {
             if (_overrideMap.TryGetValue(file.ToLowerInvariant(), out string uoFilePath))
