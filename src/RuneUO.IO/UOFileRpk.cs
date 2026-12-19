@@ -60,8 +60,6 @@ namespace RuneUO.IO
 
             Entries = new UOFileIndex[_header.Count];
             var index = new ReadOnlySpan<byte>(BasePointer + _header.IndexOffset, _header.Count * RpkFormat.ENTRY_SIZE);
-            int broken = 0;
-
             for (int i = 0; i < Entries.Length; i++)
             {
                 var r = RpkEntry.Read(index.Slice(i * RpkFormat.ENTRY_SIZE));
@@ -80,8 +78,7 @@ namespace RuneUO.IO
 
                 if (!known || r.Offset < RpkFormat.HEADER_SIZE || r.Offset + r.StoredLength > length)
                 {
-                    broken++;
-                    continue;
+                    throw new InvalidDataException($"{FilePath} has a broken entry at index {i}");
                 }
 
                 ref var e = ref Entries[i];
@@ -102,11 +99,6 @@ namespace RuneUO.IO
                     e.Width = (short)(r.Extra >> 16);
                     e.Height = (short)(r.Extra & 0xFFFF);
                 }
-            }
-
-            if (broken > 0)
-            {
-                Log.Warn($"{FilePath}: {broken} broken entries skipped");
             }
         }
 
