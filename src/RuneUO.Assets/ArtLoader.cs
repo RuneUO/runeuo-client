@@ -182,11 +182,15 @@ namespace RuneUO.Assets
             if (entry.File != null)
                 file = entry.File;
 
-            var raw = new byte[2024];
+            const int LandPixelBytes = 2024;
 
             if (entry.CompressionFlag.IsPacked())
             {
-                if (entry.Length < raw.Length || !file.ReadEntry(in entry, raw))
+                // Stored land records can include padding (for example 2048-byte MUL entries).
+                // Decode the entire record; Diamond only reads the pixel bytes.
+                var packedRaw = new byte[entry.Length];
+
+                if (packedRaw.Length < LandPixelBytes || !file.ReadEntry(in entry, packedRaw))
                 {
                     width = 0;
                     height = 0;
@@ -194,9 +198,10 @@ namespace RuneUO.Assets
                     return Array.Empty<uint>();
                 }
 
-                return Diamond(raw);
+                return Diamond(packedRaw);
             }
 
+            var raw = new byte[LandPixelBytes];
             file.Seek(entry.Offset, SeekOrigin.Begin);
             file.Read(raw);
 

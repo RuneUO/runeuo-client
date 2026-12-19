@@ -110,7 +110,11 @@ namespace RuneUO.UnitTests.IO
         private (byte[] Data, int Extra)[] WriteArtMul()
         {
             var entries = new (byte[] Data, int Extra)[0x4001];
-            entries[0] = (Noise(2024, 9), -1);
+            // Real MUL land records can have 24 padding bytes after their 2024 pixel bytes.
+            var land = new byte[2048];
+            Array.Fill(land, (byte)0x5A, 0, 2024);
+            Array.Fill(land, (byte)0xA5, 2024, 24);
+            entries[0] = (land, -1);
 
             var statik = new List<byte>();
             statik.AddRange(BitConverter.GetBytes(0u));
@@ -175,7 +179,29 @@ namespace RuneUO.UnitTests.IO
                 b.Pixels.ToArray().Should().Equal(a.Pixels.ToArray());
             }
 
+            var pack = (UOFileRpk)rpk.Arts.File;
+            pack.Entries[0].CompressionFlag.Should().Be(codec == RpkFormat.CODEC_LZ4 ? CompressionType.Lz4 : CompressionType.Zstd);
+            rpk.Arts.GetArt(0).Width.Should().Be(44);
             rpk.Arts.GetArt(0x4000).Width.Should().Be(2);
+        }
+
+        [Fact]
+        public void A_Truncated_Pack_Falls_Back_To_The_Originals()
+        {
+            var entries = WriteArtMul().Select(e => (e.Data, 0)).ToList();
+            var path = Path.Combine(_dir, RpkFormat.ART);
+            RpkWriter.Write(path, "art", false, entries, new RpkWriterOptions { Codec = RpkFormat.CODEC_LZ4 });
+
+            using (var stream = File.OpenWrite(path))
+            {
+                stream.SetLength(stream.Length - 1);
+            }
+
+            using var manager = Manager(true);
+            manager.Arts.Load();
+
+            manager.Arts.File.Should().BeOfType<UOFileMul>();
+            manager.Arts.GetArt(0x4000).Width.Should().Be(2);
         }
 
         [Fact]
