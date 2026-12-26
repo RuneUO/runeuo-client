@@ -14,6 +14,7 @@ using RuneUO.Game.Data;
 using RuneUO.Game.GameObjects;
 using RuneUO.Game.Managers;
 using RuneUO.Game.UI.Gumps;
+using RuneUO.Renderer;
 using RuneUO.Utility.Logging;
 using Microsoft.Xna.Framework;
 
@@ -243,6 +244,13 @@ namespace RuneUO.Configuration
         public bool AnimatedWaterEffect { get; set; } = false;
         public bool FireParticleEffect { get; set; }
         public bool SmoothWorldTextures { get; set; }
+
+        private WorldLook _worldLook;
+        public WorldLook WorldLook
+        {
+            get => _worldLook;
+            set => _worldLook = Enum.IsDefined(value) ? value : WorldLook.None;
+        }
 
         public bool PartyAura { get; set; }
 

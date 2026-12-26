@@ -1538,8 +1538,26 @@ namespace RuneUO.Resources {
             }
         }
         
+        public static string HouseDataUnavailable {
+            get {
+                return ResourceManager.GetString("HouseDataUnavailable", resourceCulture);
+            }
+        }
+
+        public static string HouseInvalidPlot {
+            get {
+                return ResourceManager.GetString("HouseInvalidPlot", resourceCulture);
+            }
+        }
+
+        public static string HouseSupportWarning {
+            get {
+                return ResourceManager.GetString("HouseSupportWarning", resourceCulture);
+            }
+        }
+
         /// <summary>
-        ///   Looks up a localized string similar to Erase.
+        ///   Looks up a localized string similar to Erase. Hold Ctrl to remove one stair piece on supported servers.
         /// </summary>
         public static string Erase {
             get {
@@ -3216,11 +3234,11 @@ namespace RuneUO.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Post-processing.
+        ///   Looks up a localized string similar to Visual effects.
         /// </summary>
-        public static string PostProcessing {
+        public static string VisualEffects {
             get {
-                return ResourceManager.GetString("PostProcessing", resourceCulture);
+                return ResourceManager.GetString("VisualEffects", resourceCulture);
             }
         }
 
@@ -3960,6 +3978,51 @@ namespace RuneUO.Resources {
         public static string SmoothWorldTextures {
             get {
                 return ResourceManager.GetString("SmoothWorldTextures", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to World look.
+        /// </summary>
+        public static string WorldLook {
+            get {
+                return ResourceManager.GetString("WorldLook", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Original.
+        /// </summary>
+        public static string WorldLookNone {
+            get {
+                return ResourceManager.GetString("WorldLookNone", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Cinematic.
+        /// </summary>
+        public static string WorldLookCinematic {
+            get {
+                return ResourceManager.GetString("WorldLookCinematic", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Dark fantasy.
+        /// </summary>
+        public static string WorldLookDarkFantasy {
+            get {
+                return ResourceManager.GetString("WorldLookDarkFantasy", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Crisp HD.
+        /// </summary>
+        public static string WorldLookCrispHD {
+            get {
+                return ResourceManager.GetString("WorldLookCrispHD", resourceCulture);
             }
         }
 

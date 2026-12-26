@@ -26,8 +26,9 @@ namespace RuneUO.Utility
                 }
 
                 // Parts can come from the server (shard and character names). Both separators are
-                // removed on every OS, and "." or ".." would leave the parent folder.
-                parts[i] = parts[i].Replace("/", "").Replace("\\", "").Trim().TrimEnd('.');
+                // removed on every OS, and "." or ".." would leave the parent folder. Windows drops
+                // trailing dots and spaces on disk, so they are dropped here too.
+                parts[i] = parts[i].Replace("/", "").Replace("\\", "").Trim().TrimEnd('.', ' ');
 
                 if (parts[i].Length == 0)
                 {

@@ -102,7 +102,54 @@ namespace RuneUO.Game.Managers
                 : ushort.TryParse(text, out id);
         }
 
-        public static ushort GetSeasonGraphic(Season season, ushort graphic)
+        public static ushort GetSeasonGraphic(Season season, ushort graphic, bool seasonalGraphics)
+        {
+            ushort normal = GetDefaultGraphic(season, graphic);
+            if (!seasonalGraphics)
+            {
+                return normal;
+            }
+
+            ushort alternate = GetSeasonalVariant(season, graphic, normal);
+            if (alternate == normal || alternate == graphic)
+            {
+                return alternate;
+            }
+
+            // Older installations may lack the alternate art. Keep the original tree
+            // when a bramble would make an impassable tile look walkable.
+            var files = Client.Game.UO.FileManager;
+            var tiles = files.TileData.StaticData;
+            if (alternate >= tiles.Length || tiles[alternate].IsImpassable != tiles[graphic].IsImpassable ||
+                !files.Arts.HasStatic(alternate))
+            {
+                return graphic == 0x0C9E ? graphic : normal;
+            }
+
+            return alternate;
+        }
+
+        internal static ushort GetSeasonalVariant(Season season, ushort graphic, ushort normal)
+        {
+            if (season == Season.Fall)
+            {
+                // Keep saplings and avoid overwriting custom O'hii replacements.
+                if ((graphic, normal) is (0x0CE9, 0x0D3F) or (0x0CEA, 0x0D40))
+                {
+                    return graphic;
+                }
+
+                if (graphic == 0x0C9E && normal != 0x0D3F)
+                {
+                    return normal;
+                }
+            }
+
+            ushort variant = NewLegacySeason.GetGraphic(season, graphic);
+            return variant == 0 ? normal : variant;
+        }
+
+        private static ushort GetDefaultGraphic(Season season, ushort graphic)
         {
             switch (season)
             {
@@ -138,6 +185,8 @@ namespace RuneUO.Game.Managers
             {
                 return;
             }
+
+            Directory.CreateDirectory(_seasonsFilePath);
 
             using (StreamWriter writer = new StreamWriter(_seasonsFile))
             {

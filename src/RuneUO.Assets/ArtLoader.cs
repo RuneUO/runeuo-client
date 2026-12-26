@@ -41,6 +41,10 @@ namespace RuneUO.Assets
         public IEnumerable<int> OurStaticIds => _ourStatics.Ids;
         public IEnumerable<int> OurLandIds => _ourLand.Ids;
 
+        /// <summary>True if the static has art, either of the shard's own or in the archive.</summary>
+        public bool HasStatic(ushort graphic) =>
+            _ourStatics.Contains(graphic) || _file?.GetValidRefEntry(MAX_LAND_DATA_INDEX_COUNT + graphic).Length > 0;
+
         public override void Load()
         {
             string filePath = FileManager.GetUOFilePath("artLegacyMUL.uop");

@@ -19,6 +19,7 @@ namespace RuneUO.Assets
 
         public int Count => _paths.Count;
         public IEnumerable<int> Ids => _paths.Keys;
+        public bool Contains(int id) => _paths.ContainsKey(id);
 
         public HashSet<int> Scan(string basePath, string folder, string extension, int limit)
         {

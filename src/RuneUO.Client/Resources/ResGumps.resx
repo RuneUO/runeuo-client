@@ -486,14 +486,29 @@
   <data name="AnimatedWaterEffect" xml:space="preserve">
     <value>Animated water effect</value>
   </data>
-  <data name="PostProcessing" xml:space="preserve">
-    <value>Post-processing</value>
+  <data name="VisualEffects" xml:space="preserve">
+    <value>Visual effects</value>
   </data>
   <data name="FireParticleEffect" xml:space="preserve">
     <value>Fire smoke and sparks</value>
   </data>
   <data name="SmoothWorldTextures" xml:space="preserve">
     <value>Smooth world textures</value>
+  </data>
+  <data name="WorldLook" xml:space="preserve">
+    <value>World look</value>
+  </data>
+  <data name="WorldLookNone" xml:space="preserve">
+    <value>Original</value>
+  </data>
+  <data name="WorldLookCinematic" xml:space="preserve">
+    <value>Cinematic</value>
+  </data>
+  <data name="WorldLookDarkFantasy" xml:space="preserve">
+    <value>Dark fantasy</value>
+  </data>
+  <data name="WorldLookCrispHD" xml:space="preserve">
+    <value>Crisp HD</value>
   </data>
   <data name="UseXBREffectBETA" xml:space="preserve">
     <value>Use xBR effect [BETA]</value>
@@ -881,7 +896,7 @@ Time left: {1:00}:{2:00}:{3:00}</value>
     <value>Cost</value>
   </data>
   <data name="Erase" xml:space="preserve">
-    <value>Erase</value>
+    <value>Erase. Hold Ctrl to remove one stair piece on supported servers.</value>
   </data>
   <data name="EyedropperTool" xml:space="preserve">
     <value>Eyedropper Tool</value>
@@ -1681,5 +1696,14 @@ start your first counter</value>
   </data>
   <data name="OurAssetsReloaded" xml:space="preserve">
     <value>Our assets reloaded.</value>
+  </data>
+  <data name="HouseDataUnavailable" xml:space="preserve">
+    <value>House data is unavailable. Synchronize the design and try again.</value>
+  </data>
+  <data name="HouseInvalidPlot" xml:space="preserve">
+    <value>Invalid plot dimensions. Synchronize the design and try again.</value>
+  </data>
+  <data name="HouseSupportWarning" xml:space="preserve">
+    <value>Check support for {3} on story {0}, tile ({1}, {2}) from the northwest corner. Requesting server confirmation.</value>
   </data>
 </root>
