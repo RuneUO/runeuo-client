@@ -23,7 +23,7 @@ float4x4 WorldMatrix;
 float2 Viewport;
 float Brightlight;
 float CircleOfTransparencyRadius;
-// xy: projected map offset (before zoom), z: looping phase, w: enabled.
+// xy: projected map offset (before zoom), z: seconds (wraps at 4096), w: enabled.
 float4 WaterAnimation;
 
 sampler DrawSampler : register(s0);
@@ -76,6 +76,66 @@ float3 get_colored_light(float shader, float gray)
 	float2 texcoord = float2(gray, (shader - 0.5) / 63);
 
 	return tex2D(HueSampler1, texcoord).rgb;
+}
+
+// Value noise (x) and its gradient (yz). It repeats every 256 cells, so a layer that
+// drifts in multiples of 1/16 cell per second is seamless when the clock wraps.
+float3 sea_noise(float2 p)
+{
+	float2 cell = floor(p);
+	float2 f = p - cell;
+	float4 corner = cell.xyxy + float4(0.0f, 0.0f, 1.0f, 1.0f);
+	corner -= 256.0f * floor(corner / 256.0f);
+
+	float4 x = frac(corner.xzxz * 0.1031f);
+	float4 y = frac(corner.yyww * 0.1031f);
+	float4 mixed = x * (y + 33.33f) + y * (x + 33.33f) + x * (x + 33.33f);
+	float4 h = frac((x + y + 2.0f * mixed) * (x + mixed));
+
+	float2 blend = f * f * (3.0f - 2.0f * f);
+	float2 slope = 6.0f * f * (1.0f - f);
+	float3 k = float3(h.y - h.x, h.z - h.x, h.x - h.y - h.z + h.w);
+
+	return float3(
+		h.x + k.x * blend.x + k.y * blend.y + k.z * blend.x * blend.y,
+		slope * (k.xy + k.z * blend.yx)
+	);
+}
+
+float3 apply_sea(float4 color, float2 pos, float time)
+{
+	// Only water-coloured texels: stone, sand and painted foam share some wet tiles.
+	float water = saturate((max(color.g, color.b) - color.r) * 8.0f);
+
+	// Slow, wide gusts bend the wave fronts and decide where the sea is rough.
+	float3 gust = sea_noise(float2(dot(pos, float2(0.0031f, 0.0012f)), dot(pos, float2(-0.0016f, 0.0052f))) + time * float2(0.0625f, -0.0625f));
+	float2 bend = (gust.xy - 0.5f) * float2(1.6f, 1.1f);
+
+	// x runs along the wave fronts and y across them.
+	float3 swell = sea_noise(float2(dot(pos, float2(0.0072f, 0.0030f)), dot(pos, float2(-0.0088f, 0.0236f))) + bend + time * float2(0.0625f, -0.5f));
+	float3 chop = sea_noise(float2(dot(pos, float2(0.0236f, -0.0075f)), dot(pos, float2(0.0160f, 0.0610f))) - bend + swell.x * 0.9f + time * float2(-0.125f, -0.625f));
+	float3 ripple = sea_noise(float2(dot(pos, float2(0.0530f, 0.0260f)), dot(pos, float2(-0.0480f, 0.1320f))) + chop.x * 1.1f + time * float2(0.25f, -0.875f));
+
+	float rough = smoothstep(0.30f, 0.75f, gust.x);
+	float height = swell.x * 0.50f + chop.x * 0.32f + ripple.x * 0.18f;
+	float light = swell.z * 0.09f + chop.z * 0.10f + ripple.z * 0.07f;
+
+	// Flatten the tile art, whose pattern repeats every tile.
+	float luma = dot(color.rgb, float3(0.299f, 0.587f, 0.114f));
+	float3 body = color.rgb * lerp(1.0f, clamp(0.26f * color.a / max(luma, 0.01f), 0.85f, 1.35f), 0.6f);
+
+	// Thin broken lines on the leading face of the chop, brightest on top of a swell.
+	// Green water (swamps) only gets the light, not the foam.
+	float fold = (1.0f - abs(2.0f * chop.x - 1.0f)) * smoothstep(-0.50f, 0.50f, chop.z);
+	float top = smoothstep(0.35f, 0.75f, swell.x) * saturate((color.b - color.r) * 8.0f);
+	float crest = smoothstep(0.55f, 1.0f, fold) * (0.20f + 0.80f * top);
+	float foam = smoothstep(0.80f, 1.0f, fold) * top * rough * smoothstep(0.40f, 0.70f, ripple.x);
+
+	float3 sea = body * (0.68f + 0.50f * height + light * (0.6f + 0.5f * rough));
+	sea += float3(0.03f, 0.09f, 0.11f) * crest * color.a;
+	sea = lerp(sea, float3(0.66f, 0.78f, 0.84f) * color.a, foam * 0.55f);
+
+	return lerp(color.rgb, saturate(sea), water);
 }
 
 PS_INPUT VertexShaderFunction(VS_INPUT IN)
@@ -194,18 +254,12 @@ float4 PixelShader_Hue(PS_INPUT IN) : COLOR0
 		}
 	}
 
-    // Paint travelling ripples over the original texels. Never move the geometry
-    // or sample outside the atlas entry, so shores and transparent edges stay put.
-    // Preserve explicit hues (selection, out-of-range and death/greyscale).
+    // Never move the geometry or sample outside the atlas entry, so shores and
+    // transparent edges stay put. Preserve explicit hues (selection, out-of-range
+    // and death/greyscale).
     if (WaterAnimation.w > 0.5f && IN.TexCoord.z > 0.5f && (mode == NONE || mode == LAND))
     {
-        float p = WaterAnimation.z;
-        float bend = 1.0f - abs(2.0f * frac(dot(IN.WaterPos, float2(0.010f, 0.005f)) + p) - 1.0f);
-        float a = 1.0f - abs(2.0f * frac(dot(IN.WaterPos, float2(0.013f, 0.051f)) - p * 3.0f + bend * 0.28f) - 1.0f);
-        float b = 1.0f - abs(2.0f * frac(dot(IN.WaterPos, float2(-0.020f, 0.031f)) - p * 2.0f) - 1.0f);
-        float crest = smoothstep(0.63f, 1.0f, a) * (0.25f + 0.75f * b);
-        color.rgb = saturate(color.rgb * (0.90f + 0.15f * a + 0.05f * b)
-            + float3(0.036f, 0.088f, 0.112f) * crest * color.a);
+        color.rgb = apply_sea(color, IN.WaterPos, WaterAnimation.z);
     }
 
 	return color * alpha;

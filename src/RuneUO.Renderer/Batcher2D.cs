@@ -118,9 +118,9 @@ namespace RuneUO.Renderer
 
         public void SetWaterAnimation(bool enabled, int offsetX = 0, int offsetY = 0, uint ticks = 0)
         {
-            // All shader waves have an integer number of cycles per period.
-            float phase = (ticks % 8000u) / 8000f;
-            _basicUOEffect.WaterAnimation.SetValue(new Vector4(offsetX, offsetY, phase, enabled ? 1f : 0f));
+            // The shader noise is seamless over this period.
+            float seconds = (ticks % 4096000u) / 1000f;
+            _basicUOEffect.WaterAnimation.SetValue(new Vector4(offsetX, offsetY, seconds, enabled ? 1f : 0f));
         }
 
         public void SetBrightlight(float f)
