@@ -3980,6 +3980,51 @@ namespace RuneUO.Resources {
                 return ResourceManager.GetString("SmoothWorldTextures", resourceCulture);
             }
         }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to World look.
+        /// </summary>
+        public static string WorldLook {
+            get {
+                return ResourceManager.GetString("WorldLook", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Original.
+        /// </summary>
+        public static string WorldLookNone {
+            get {
+                return ResourceManager.GetString("WorldLookNone", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Cinematic.
+        /// </summary>
+        public static string WorldLookCinematic {
+            get {
+                return ResourceManager.GetString("WorldLookCinematic", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Dark fantasy.
+        /// </summary>
+        public static string WorldLookDarkFantasy {
+            get {
+                return ResourceManager.GetString("WorldLookDarkFantasy", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Crisp HD.
+        /// </summary>
+        public static string WorldLookCrispHD {
+            get {
+                return ResourceManager.GetString("WorldLookCrispHD", resourceCulture);
+            }
+        }
 
         /// <summary>
         ///   Looks up a localized string similar to Sound.

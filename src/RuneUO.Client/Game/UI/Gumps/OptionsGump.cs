@@ -147,6 +147,7 @@ namespace RuneUO.Game.UI.Gumps
         private Checkbox _use_old_status_gump, _statusGumpBarMutuallyExclusive, _windowBorderless, _enableDeathScreen, _enableBlackWhiteEffect, _altLights, _enableLight, _enableShadows, _enableShadowsStatics, _auraMouse, _runMouseInSeparateThread, _useColoredLights, _darkNights, _partyAura, _hideChatGradient, _animatedWaterEffect;
         private Checkbox _smoothWorldTextures, _fireParticleEffect;
         private Combobox _lightLevelType;
+        private Combobox _worldLook;
         private Checkbox _use_smooth_boat_movement;
         private HSliderBar _terrainShadowLevel;
 
@@ -1961,6 +1962,21 @@ namespace RuneUO.Game.UI.Gumps
                 )
             );
 
+            postProcessing.Add(AddLabel(null, ResGumps.WorldLook, startX, startY));
+
+            postProcessing.AddRight
+            (
+                _worldLook = AddCombobox
+                (
+                    null,
+                    new[] { ResGumps.WorldLookNone, ResGumps.WorldLookCinematic, ResGumps.WorldLookDarkFantasy, ResGumps.WorldLookCrispHD },
+                    (int) _currentProfile.WorldLook,
+                    startX,
+                    startY,
+                    150
+                )
+            );
+
             SettingsSection section5 = AddSettingsSection(box, "Shadows");
             section5.Y = postProcessing.Bounds.Bottom + 40;
 
@@ -3772,6 +3788,7 @@ namespace RuneUO.Game.UI.Gumps
                     _animatedWaterEffect.IsChecked = false;
                     _fireParticleEffect.IsChecked = false;
                     _smoothWorldTextures.IsChecked = false;
+                    _worldLook.SelectedIndex = (int) WorldLook.None;
                     _partyAuraColorPickerBox.Hue = 0x0044;
 
                     break;
@@ -4213,6 +4230,7 @@ namespace RuneUO.Game.UI.Gumps
             _currentProfile.AnimatedWaterEffect = _animatedWaterEffect.IsChecked;
             _currentProfile.FireParticleEffect = _fireParticleEffect.IsChecked;
             _currentProfile.SmoothWorldTextures = _smoothWorldTextures.IsChecked;
+            _currentProfile.WorldLook = (WorldLook) _worldLook.SelectedIndex;
             _currentProfile.PartyAura = _partyAura.IsChecked;
             _currentProfile.PartyAuraHue = _partyAuraColorPickerBox.Hue;
             _currentProfile.HideChatGradient = _hideChatGradient.IsChecked;

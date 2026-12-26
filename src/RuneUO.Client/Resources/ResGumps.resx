@@ -495,6 +495,21 @@
   <data name="SmoothWorldTextures" xml:space="preserve">
     <value>Smooth world textures</value>
   </data>
+  <data name="WorldLook" xml:space="preserve">
+    <value>World look</value>
+  </data>
+  <data name="WorldLookNone" xml:space="preserve">
+    <value>Original</value>
+  </data>
+  <data name="WorldLookCinematic" xml:space="preserve">
+    <value>Cinematic</value>
+  </data>
+  <data name="WorldLookDarkFantasy" xml:space="preserve">
+    <value>Dark fantasy</value>
+  </data>
+  <data name="WorldLookCrispHD" xml:space="preserve">
+    <value>Crisp HD</value>
+  </data>
   <data name="UseXBREffectBETA" xml:space="preserve">
     <value>Use xBR effect [BETA]</value>
   </data>

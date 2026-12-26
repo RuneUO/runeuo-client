@@ -1089,6 +1089,7 @@ namespace RuneUO.Game.Scenes
         private bool PrepareLightsRendering(UltimaBatcher2D batcher, ref Matrix matrix, RenderTargets renderTargets)
         {
             InitializeRenderTargets(renderTargets);
+            renderTargets.AmbientLight = 0f;
 
             if (
                 !UseLights && !UseAltLights
@@ -1113,6 +1114,8 @@ namespace RuneUO.Game.Scenes
                 {
                     lightColor -= 0.04f;
                 }
+
+                renderTargets.AmbientLight = lightColor;
 
                 batcher.GraphicsDevice.Clear(
                     ClearOptions.Target,

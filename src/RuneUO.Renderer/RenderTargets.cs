@@ -11,6 +11,9 @@ namespace RuneUO.Renderer
         private RenderTarget2D _uiRenderTarget;
         private RenderTarget2D _lightRenderTarget;
         private RenderTarget2D _worldRenderTarget;
+        private RenderTarget2D _litWorldRenderTarget;
+        private RenderTarget2D _glowRenderTarget;
+        private RenderTarget2D _glowScratchRenderTarget;
 
         private Rectangle _gameWindowOnScreen;
         private Rectangle _gameWindowAfterDPI;
@@ -23,10 +26,12 @@ namespace RuneUO.Renderer
         private Texture2D _background;
         private SamplerState _defaultSamplerState;
         private WorldSmoothingEffect _worldSmoothingEffect;
+        private WorldLookEffect _worldLookEffect;
 
         public RenderTarget2D UiRenderTarget { get => _uiRenderTarget; }
         public RenderTarget2D LightRenderTarget { get => _lightRenderTarget; }
         public RenderTarget2D WorldRenderTarget { get => _worldRenderTarget; }
+        public float AmbientLight { get; set; }
 
         public void SetLightsConfiguration(Func<BlendState> lightsBlendState, Func<Vector3> lightsHue)
         {
@@ -93,10 +98,12 @@ namespace RuneUO.Renderer
             _background = background ?? throw new ArgumentNullException(nameof(background));
         }
 
-        public void Draw(UltimaBatcher2D batcher, bool smoothWorldTextures = false)
+        public void Draw(UltimaBatcher2D batcher, bool smoothWorldTextures = false, WorldLook look = WorldLook.None)
         {
-            // draw world
-            Vector3 fullAlphaNoColor = Vector3.UnitZ;
+            if (look != WorldLook.None)
+            {
+                RenderLitWorld(batcher, smoothWorldTextures);
+            }
 
             batcher.Begin();
             batcher.GraphicsDevice.Clear(ClearOptions.Target, Color.Black, 0f, 0);
@@ -114,47 +121,34 @@ namespace RuneUO.Renderer
                 new Vector3(0, 0, 0.1f),
                 0f
             );
+            batcher.End();
 
-            if (smoothWorldTextures)
+            if (look != WorldLook.None)
             {
-                batcher.End();
-                _worldSmoothingEffect ??= new WorldSmoothingEffect(batcher.GraphicsDevice);
-                _worldSmoothingEffect.Prepare(batcher.GraphicsDevice.Viewport, WorldRenderTarget);
-                batcher.Begin(_worldSmoothingEffect);
+                _worldLookEffect.Draw(
+                    batcher,
+                    look,
+                    _litWorldRenderTarget,
+                    _glowRenderTarget,
+                    LightRenderTarget,
+                    AmbientLight,
+                    _gameWorldSceneOnScreen,
+                    _defaultSamplerState
+                );
+            }
+            else
+            {
+                DrawLitWorld(batcher, _gameWorldSceneOnScreen, _defaultSamplerState, smoothWorldTextures);
             }
 
+            batcher.Begin();
             batcher.SetSampler(_defaultSamplerState);
-
-            batcher.Draw(
-                WorldRenderTarget,
-                _gameWorldSceneOnScreen,
-                fullAlphaNoColor,
-                0f
-            );
-
-            if (smoothWorldTextures)
-            {
-                batcher.End();
-                batcher.Begin();
-            }
-
-            // draw lights
-            batcher.SetBlendState(_lightsBlendState?.Invoke());
-
-            batcher.Draw(
-                LightRenderTarget,
-                _gameWorldSceneOnScreen,
-                _lightsHue?.Invoke() ?? Vector3.Up,
-                0f
-            );
-
-            batcher.SetBlendState(null);
 
             // Draw UI at original window size (render target is DPI-scaled but destination is not)
             batcher.Draw(
                 UiRenderTarget,
                 _gameWindowOnScreen,
-                fullAlphaNoColor,
+                Vector3.UnitZ,
                 0f
             );
             
@@ -163,9 +157,70 @@ namespace RuneUO.Renderer
             batcher.End();
         }
 
+        private void DrawLitWorld(UltimaBatcher2D batcher, Rectangle destination, SamplerState sampler, bool smoothWorldTextures)
+        {
+            if (smoothWorldTextures)
+            {
+                _worldSmoothingEffect ??= new WorldSmoothingEffect(batcher.GraphicsDevice);
+                _worldSmoothingEffect.Prepare(batcher.GraphicsDevice.Viewport, WorldRenderTarget);
+            }
+
+            batcher.Begin(smoothWorldTextures ? _worldSmoothingEffect : null);
+            batcher.SetSampler(sampler);
+
+            batcher.Draw(
+                WorldRenderTarget,
+                destination,
+                Vector3.UnitZ,
+                0f
+            );
+
+            batcher.End();
+
+            // draw lights
+            batcher.Begin();
+            batcher.SetBlendState(_lightsBlendState?.Invoke());
+
+            batcher.Draw(
+                LightRenderTarget,
+                destination,
+                _lightsHue?.Invoke() ?? Vector3.Up,
+                0f
+            );
+
+            batcher.SetBlendState(null);
+            batcher.End();
+        }
+
+        private void RenderLitWorld(UltimaBatcher2D batcher, bool smoothWorldTextures)
+        {
+            GraphicsDevice device = batcher.GraphicsDevice;
+            int width = WorldRenderTarget.Width;
+            int height = WorldRenderTarget.Height;
+            int glowWidth = Math.Max(1, width / 4);
+            int glowHeight = Math.Max(1, height / 4);
+
+            EnsureSize(device, ref _litWorldRenderTarget, width, height);
+            EnsureSize(device, ref _glowRenderTarget, glowWidth, glowHeight);
+            EnsureSize(device, ref _glowScratchRenderTarget, glowWidth, glowHeight);
+
+            device.SetRenderTarget(_litWorldRenderTarget);
+            device.Clear(ClearOptions.Target, Color.Black, 0f, 0);
+            DrawLitWorld(batcher, _litWorldRenderTarget.Bounds, SamplerState.PointClamp, smoothWorldTextures);
+
+            _worldLookEffect ??= new WorldLookEffect(device);
+            _worldLookEffect.RenderGlow(batcher, _litWorldRenderTarget, _glowRenderTarget, _glowScratchRenderTarget);
+
+            device.SetRenderTarget(null);
+        }
+
         public void Dispose()
         {
             _worldSmoothingEffect?.Dispose();
+            _worldLookEffect?.Dispose();
+            _litWorldRenderTarget?.Dispose();
+            _glowRenderTarget?.Dispose();
+            _glowScratchRenderTarget?.Dispose();
             _worldRenderTarget?.Dispose();
             _lightRenderTarget?.Dispose();
             _uiRenderTarget?.Dispose();

@@ -529,10 +529,23 @@ namespace RuneUO
 
             _uoSpriteBatch.GraphicsDevice.SetRenderTarget(null);
 
-            bool smoothWorldTextures = ProfileManager.CurrentProfile?.SmoothWorldTextures == true
-                                       && Scene is GameScene { IsLoaded: true, IsDestroyed: false }
-                                       && UO.World?.InGame == true;
-            _renderTargets.Draw(_uoSpriteBatch, smoothWorldTextures);
+            Profile profile = ProfileManager.CurrentProfile;
+
+            if (profile != null && Scene is GameScene { IsLoaded: true, IsDestroyed: false } && UO.World?.InGame == true)
+            {
+                // The death effect needs its plain black and white.
+                bool blackAndWhite = UO.World.Player.IsDead && profile.EnableBlackWhiteEffect;
+
+                _renderTargets.Draw(
+                    _uoSpriteBatch,
+                    profile.SmoothWorldTextures,
+                    blackAndWhite ? WorldLook.None : profile.WorldLook
+                );
+            }
+            else
+            {
+                _renderTargets.Draw(_uoSpriteBatch);
+            }
 
             Profiler.ExitContext(Profiler.ProfilerContext.RENDER_FRAME);
             Profiler.EnterContext(Profiler.ProfilerContext.OUT_OF_CONTEXT);
