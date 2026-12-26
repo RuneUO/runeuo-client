@@ -85,11 +85,12 @@ float3 sea_noise(float2 p)
 	float2 cell = floor(p);
 	float2 f = p - cell;
 	float4 corner = cell.xyxy + float4(0.0f, 0.0f, 1.0f, 1.0f);
-	corner -= 256.0f * floor(corner / 256.0f);
+	// The half cell absorbs the rounding of 1/256 in the shaders FNA writes for OpenGL.
+	corner -= 256.0f * floor((corner + 0.5f) / 256.0f);
 
 	float4 x = frac(corner.xzxz * 0.1031f);
 	float4 y = frac(corner.yyww * 0.1031f);
-	float4 mixed = x * (y + 33.33f) + y * (x + 33.33f) + x * (x + 33.33f);
+	float4 mixed = x * (x + 2.0f * y + 66.66f) + 33.33f * y;
 	float4 h = frac((x + y + 2.0f * mixed) * (x + mixed));
 
 	float2 blend = f * f * (3.0f - 2.0f * f);

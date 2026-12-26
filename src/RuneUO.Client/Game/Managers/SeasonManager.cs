@@ -121,7 +121,7 @@ namespace RuneUO.Game.Managers
             var files = Client.Game.UO.FileManager;
             var tiles = files.TileData.StaticData;
             if (alternate >= tiles.Length || tiles[alternate].IsImpassable != tiles[graphic].IsImpassable ||
-                files.Arts.File.GetValidRefEntry(ArtLoader.MAX_LAND_DATA_INDEX_COUNT + alternate).Length <= 0)
+                !files.Arts.HasStatic(alternate))
             {
                 return graphic == 0x0C9E ? graphic : normal;
             }
