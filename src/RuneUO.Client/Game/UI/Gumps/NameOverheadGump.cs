@@ -70,7 +70,7 @@ namespace RuneUO.Game.UI.Gumps
 
             if (entity is Item item)
             {
-                if (!World.OPL.TryGetNameAndData(item, out string t, out _))
+                if (!World.OPL.TryGetName(item, out string t))
                 {
                     if (!item.IsCorpse && item.Amount > 1)
                     {

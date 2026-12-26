@@ -40,24 +40,25 @@ namespace RuneUO.Game.Data
             }
         }
 
-        public static string GetHTMLHue(NotorietyFlag flag)
+        /// <summary>RGBA color of a notoriety in tooltips.</summary>
+        public static uint GetTooltipColor(NotorietyFlag flag)
         {
             switch (flag)
             {
-                case NotorietyFlag.Innocent: return "<basefont color=\"cyan\">";
+                case NotorietyFlag.Innocent: return 0x00FFFFFF;
 
-                case NotorietyFlag.Ally: return "<basefont color=\"lime\">";
+                case NotorietyFlag.Ally: return 0x00FF00FF;
 
                 case NotorietyFlag.Criminal:
-                case NotorietyFlag.Gray: return "<basefont color=\"gray\">";
+                case NotorietyFlag.Gray: return 0xA0A0A0FF;
 
-                case NotorietyFlag.Enemy: return "<basefont color=\"orange\">";
+                case NotorietyFlag.Enemy: return 0xFFA500FF;
 
-                case NotorietyFlag.Murderer: return "<basefont color=\"red\">";
+                case NotorietyFlag.Murderer: return 0xFF3030FF;
 
-                case NotorietyFlag.Invulnerable: return "<basefont color=\"yellow\">";
+                case NotorietyFlag.Invulnerable: return 0xFFFF00FF;
 
-                default: return string.Empty;
+                default: return 0xF2EEE3FF;
             }
         }
     }

@@ -11,24 +11,17 @@ namespace RuneUO.Game.Managers
         private readonly Dictionary<uint, ItemProperty> _itemsProperties = new Dictionary<uint, ItemProperty>();
 
 
-        public void Add(uint serial, uint revision, string name, string data, int namecliloc, int[] clilocs = null)
+        public void Add(uint serial, uint revision, int nameCliloc, ObjectProperty[] properties)
         {
             if (!_itemsProperties.TryGetValue(serial, out ItemProperty prop))
             {
                 prop = new ItemProperty();
                 _itemsProperties[serial] = prop;
             }
-            else
-            {
 
-            }
-
-            prop.Serial = serial;
             prop.Revision = revision;
-            prop.Name = name;
-            prop.Data = data;
-            prop.NameCliloc = namecliloc;
-            prop.Clilocs = clilocs;
+            prop.NameCliloc = nameCliloc;
+            prop.Properties = properties;
         }
 
 
@@ -72,19 +65,23 @@ namespace RuneUO.Game.Managers
             return false;
         }
 
-        public bool TryGetNameAndData(uint serial, out string name, out string data)
+        public bool TryGetName(uint serial, out string name)
         {
             if (_itemsProperties.TryGetValue(serial, out ItemProperty p))
             {
                 name = p.Name;
-                data = p.Data;
 
                 return true;
             }
 
-            name = data = null;
+            name = null;
 
             return false;
+        }
+
+        public ObjectProperty[] GetProperties(uint serial)
+        {
+            return _itemsProperties.TryGetValue(serial, out ItemProperty p) ? p.Properties : Array.Empty<ObjectProperty>();
         }
 
         public int GetNameCliloc(uint serial)
@@ -99,12 +96,7 @@ namespace RuneUO.Game.Managers
 
         public int[] GetClilocs(uint serial)
         {
-            if (_itemsProperties.TryGetValue(serial, out ItemProperty p) && p.Clilocs != null)
-            {
-                return p.Clilocs;
-            }
-
-            return Array.Empty<int>();
+            return Array.ConvertAll(GetProperties(serial), property => property.Cliloc);
         }
 
         public void Remove(uint serial)
@@ -118,14 +110,14 @@ namespace RuneUO.Game.Managers
         }
     }
 
+    /// <summary>One line of an object's property list, with the text already translated.</summary>
+    internal readonly record struct ObjectProperty(int Cliloc, string Argument, string Text);
+
     internal class ItemProperty
     {
-        public bool IsEmpty => string.IsNullOrEmpty(Name) && string.IsNullOrEmpty(Data);
-        public string Data;
-        public string Name;
+        public string Name => Properties.Length != 0 ? Properties[0].Text : string.Empty;
         public uint Revision;
-        public uint Serial;
         public int NameCliloc;
-        public int[] Clilocs;
+        public ObjectProperty[] Properties = Array.Empty<ObjectProperty>();
     }
 }
