@@ -1262,16 +1262,7 @@ namespace RuneUO.Network
                 writer.WriteUInt32BE(switches[i]);
             }
 
-            writer.WriteUInt32BE((uint) entries.Length);
-
-            for (int i = 0; i < entries.Length; ++i)
-            {
-                int len = Math.Min(239, entries[i].Item2.Length);
-
-                writer.WriteUInt16BE(entries[i].Item1);
-                writer.WriteUInt16BE((ushort) len);
-                writer.WriteUnicodeBE(entries[i].Item2, len);
-            }
+            WriteGumpEntries(ref writer, entries);
 
             if (length < 0)
             {
@@ -1285,6 +1276,20 @@ namespace RuneUO.Network
 
             socket.Send(writer.BufferWritten);
             writer.Dispose();
+        }
+
+        internal static void WriteGumpEntries(ref StackDataWriter writer, Tuple<ushort, string>[] entries)
+        {
+            writer.WriteUInt32BE((uint) entries.Length);
+
+            for (int i = 0; i < entries.Length; ++i)
+            {
+                int len = entries[i].Item2.Length;
+
+                writer.WriteUInt16BE(entries[i].Item1);
+                writer.WriteUInt16BE((ushort) len);
+                writer.WriteUnicodeBE(entries[i].Item2, len);
+            }
         }
 
         public static void Send_VirtueGumpResponse(this NetClient socket, uint serial, uint code)
@@ -3157,7 +3162,18 @@ namespace RuneUO.Network
             writer.Dispose();
         }
 
-        public static void Send_BookHeaderChanged_Old(this NetClient socket, uint serial, string title, string author)
+        internal static bool WriteLegacyBookFields(ref StackDataWriter writer, string title, string author)
+        {
+            if (Encoding.UTF8.GetByteCount(title) > 60 || Encoding.UTF8.GetByteCount(author) > 30)
+            {
+                return false;
+            }
+            writer.WriteUTF8(title, 60);
+            writer.WriteUTF8(author, 30);
+            return true;
+        }
+
+        public static bool Send_BookHeaderChanged_Old(this NetClient socket, uint serial, string title, string author)
         {
             const byte ID = 0x93;
 
@@ -3176,8 +3192,11 @@ namespace RuneUO.Network
             writer.WriteUInt8(0x00);
             writer.WriteUInt8(0x01);
             writer.WriteUInt16BE(0);
-            writer.WriteUTF8(title, 60);
-            writer.WriteUTF8(author, 30);
+            if (!WriteLegacyBookFields(ref writer, title, author))
+            {
+                writer.Dispose();
+                return false;
+            }
 
             if (length < 0)
             {
@@ -3190,11 +3209,17 @@ namespace RuneUO.Network
             }
 
 
-            socket.Send(writer.BufferWritten);
-            writer.Dispose();
+            try
+            {
+                return socket.TrySend(writer.BufferWritten);
+            }
+            finally
+            {
+                writer.Dispose();
+            }
         }
 
-        public static void Send_BookHeaderChanged(this NetClient socket, uint serial, string title, string author)
+        public static bool Send_BookHeaderChanged(this NetClient socket, uint serial, string title, string author)
         {
             const byte ID = 0xD4;
 
@@ -3231,11 +3256,17 @@ namespace RuneUO.Network
             }
 
 
-            socket.Send(writer.BufferWritten);
-            writer.Dispose();
+            try
+            {
+                return socket.TrySend(writer.BufferWritten);
+            }
+            finally
+            {
+                writer.Dispose();
+            }
         }
 
-        public static void Send_BookPageData(this NetClient socket, uint serial, string[] lines, int page)
+        public static bool Send_BookPageData(this NetClient socket, uint serial, string[] lines, int page)
         {
             const byte ID = 0x66;
 
@@ -3251,44 +3282,7 @@ namespace RuneUO.Network
             }
 
             writer.WriteUInt32BE(serial);
-            writer.WriteUInt16BE(0x01);
-            writer.WriteUInt16BE((ushort) page);
-            writer.WriteUInt16BE((ushort) lines.Length);
-
-            for (int i = 0; i < lines.Length; ++i)
-            {
-                if (!string.IsNullOrEmpty(lines[i]))
-                {
-                    string t = lines[i].Replace("\n", "");
-
-                    if (t.Length > 0)
-                    {
-                        byte[] buffer = ArrayPool<byte>.Shared.Rent(t.Length * 2);//we have to assume we are using all two byte chars
-
-                        try
-                        {
-                            int written = Encoding.UTF8.GetBytes
-                            (
-                                t,
-                                0,
-                                t.Length,
-                                buffer,
-                                0
-                            );
-
-                            writer.Write(buffer.AsSpan(0, written));
-                        }
-                        finally
-                        {
-                            ArrayPool<byte>.Shared.Return(buffer);
-                        }
-                    }
-                }
-
-                writer.WriteUInt8(0x00);
-            }
-
-            writer.WriteUInt8(0x00);
+            WriteBookPage(ref writer, page, lines);
 
             if (length < 0)
             {
@@ -3301,8 +3295,33 @@ namespace RuneUO.Network
             }
 
 
-            socket.Send(writer.BufferWritten);
-            writer.Dispose();
+            try
+            {
+                return socket.TrySend(writer.BufferWritten);
+            }
+            finally
+            {
+                writer.Dispose();
+            }
+        }
+
+        internal static void WriteBookPage(ref StackDataWriter writer, int page, string[] lines)
+        {
+            writer.WriteUInt16BE(0x01);
+            writer.WriteUInt16BE((ushort) page);
+            writer.WriteUInt16BE((ushort) lines.Length);
+
+            for (int i = 0; i < lines.Length; ++i)
+            {
+                if (!string.IsNullOrEmpty(lines[i]))
+                {
+                    writer.WriteUTF8(lines[i], Encoding.UTF8.GetByteCount(lines[i]));
+                }
+
+                writer.WriteUInt8(0x00);
+            }
+
+            writer.WriteUInt8(0x00);
         }
 
         public static void Send_BookPageDataRequest(this NetClient socket, uint serial, ushort page)

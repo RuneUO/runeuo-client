@@ -33,5 +33,28 @@ namespace RuneUO.UnitTests.Utility.FileSystemHelper
 
             Directory.Delete(tempPath, true);
         }
+
+        [Theory]
+        [InlineData("Server", "Name ")]
+        [InlineData("Server", "Name.")]
+        [InlineData("Server", "Name . ")]
+        [InlineData("Server ", "Name")]
+        public void When_Part_Ends_With_Space_Or_Dot_Returned_Path_Is_Usable(string server, string name)
+        {
+            var tempPath = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+
+            try
+            {
+                var createdPath = RuneUO.Utility.FileSystemHelper.CreateFolderIfNotExists(tempPath, server, name);
+
+                File.WriteAllText(Path.Combine(createdPath, "macros.xml"), "");
+
+                createdPath.Should().Be(Path.Combine(tempPath, "Server", "Name"));
+            }
+            finally
+            {
+                Directory.Delete(tempPath, true);
+            }
+        }
     }
 }

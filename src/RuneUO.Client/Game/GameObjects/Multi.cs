@@ -54,7 +54,7 @@ namespace RuneUO.Game.GameObjects
 
         public override void UpdateGraphicBySeason()
         {
-            Graphic = SeasonManager.GetSeasonGraphic(World.Season, _originalGraphic);
+            Graphic = SeasonManager.GetSeasonGraphic(World.Season, _originalGraphic, World.ClientFeatures.SeasonalGraphics);
             IsVegetation = StaticFilters.IsVegetation(Graphic);
         }
 
