@@ -486,8 +486,8 @@
   <data name="AnimatedWaterEffect" xml:space="preserve">
     <value>Animated water effect</value>
   </data>
-  <data name="PostProcessing" xml:space="preserve">
-    <value>Post-processing</value>
+  <data name="VisualEffects" xml:space="preserve">
+    <value>Visual effects</value>
   </data>
   <data name="FireParticleEffect" xml:space="preserve">
     <value>Fire smoke and sparks</value>

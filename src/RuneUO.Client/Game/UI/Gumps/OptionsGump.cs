@@ -1922,63 +1922,8 @@ namespace RuneUO.Game.UI.Gumps
                 )
             );
 
-            section4.Add
-            (
-                _animatedWaterEffect = AddCheckBox
-                (
-                    null,
-                    ResGumps.AnimatedWaterEffect,
-                    _currentProfile.AnimatedWaterEffect,
-                    startX,
-                    startY
-                )
-            );
-
-
-            section4.Add
-            (
-                _fireParticleEffect = AddCheckBox
-                (
-                    null,
-                    ResGumps.FireParticleEffect,
-                    _currentProfile.FireParticleEffect,
-                    startX,
-                    startY
-                )
-            );
-
-            SettingsSection postProcessing = AddSettingsSection(box, ResGumps.PostProcessing);
-            postProcessing.Y = section4.Bounds.Bottom + 40;
-
-            postProcessing.Add
-            (
-                _smoothWorldTextures = AddCheckBox
-                (
-                    null,
-                    ResGumps.SmoothWorldTextures,
-                    _currentProfile.SmoothWorldTextures,
-                    startX,
-                    startY
-                )
-            );
-
-            postProcessing.Add(AddLabel(null, ResGumps.WorldLook, startX, startY));
-
-            postProcessing.AddRight
-            (
-                _worldLook = AddCombobox
-                (
-                    null,
-                    new[] { ResGumps.WorldLookNone, ResGumps.WorldLookCinematic, ResGumps.WorldLookDarkFantasy, ResGumps.WorldLookCrispHD },
-                    (int) _currentProfile.WorldLook,
-                    startX,
-                    startY,
-                    150
-                )
-            );
-
             SettingsSection section5 = AddSettingsSection(box, "Shadows");
-            section5.Y = postProcessing.Bounds.Bottom + 40;
+            section5.Y = section4.Bounds.Bottom + 40;
 
             section5.Add
             (
@@ -3304,6 +3249,67 @@ namespace RuneUO.Game.UI.Gumps
 
             rightArea.Add(reloadArt);
 
+            startY += reloadArt.Height + 20;
+
+            SettingsSection visualEffects = new SettingsSection(ResGumps.VisualEffects, rightArea.Width - 15)
+            {
+                X = startX,
+                Y = startY
+            };
+
+            visualEffects.Add
+            (
+                _animatedWaterEffect = AddCheckBox
+                (
+                    null,
+                    ResGumps.AnimatedWaterEffect,
+                    _currentProfile.AnimatedWaterEffect,
+                    startX,
+                    startY
+                )
+            );
+
+            visualEffects.Add
+            (
+                _fireParticleEffect = AddCheckBox
+                (
+                    null,
+                    ResGumps.FireParticleEffect,
+                    _currentProfile.FireParticleEffect,
+                    startX,
+                    startY
+                )
+            );
+
+            visualEffects.Add
+            (
+                _smoothWorldTextures = AddCheckBox
+                (
+                    null,
+                    ResGumps.SmoothWorldTextures,
+                    _currentProfile.SmoothWorldTextures,
+                    startX,
+                    startY
+                )
+            );
+
+            visualEffects.Add(AddLabel(null, ResGumps.WorldLook, startX, startY));
+
+            visualEffects.AddRight
+            (
+                _worldLook = AddCombobox
+                (
+                    null,
+                    new[] { ResGumps.WorldLookNone, ResGumps.WorldLookCinematic, ResGumps.WorldLookDarkFantasy, ResGumps.WorldLookCrispHD },
+                    (int) _currentProfile.WorldLook,
+                    startX,
+                    startY,
+                    150
+                )
+            );
+
+            rightArea.Add(visualEffects);
+
             Add(rightArea, PAGE);
         }
 
@@ -3785,10 +3791,6 @@ namespace RuneUO.Game.UI.Gumps
                     _runMouseInSeparateThread.IsChecked = true;
                     _auraMouse.IsChecked = true;
                     _partyAura.IsChecked = true;
-                    _animatedWaterEffect.IsChecked = false;
-                    _fireParticleEffect.IsChecked = false;
-                    _smoothWorldTextures.IsChecked = false;
-                    _worldLook.SelectedIndex = (int) WorldLook.None;
                     _partyAuraColorPickerBox.Hue = 0x0044;
 
                     break;
@@ -3896,6 +3898,10 @@ namespace RuneUO.Game.UI.Gumps
                     _disableTabBtn.IsChecked = false;
                     _disableCtrlQWBtn.IsChecked = false;
                     _disableAutoMove.IsChecked = false;
+                    _animatedWaterEffect.IsChecked = false;
+                    _fireParticleEffect.IsChecked = false;
+                    _smoothWorldTextures.IsChecked = false;
+                    _worldLook.SelectedIndex = (int) WorldLook.None;
 
                     break;
             }

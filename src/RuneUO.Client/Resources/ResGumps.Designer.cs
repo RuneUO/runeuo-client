@@ -3234,11 +3234,11 @@ namespace RuneUO.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Post-processing.
+        ///   Looks up a localized string similar to Visual effects.
         /// </summary>
-        public static string PostProcessing {
+        public static string VisualEffects {
             get {
-                return ResourceManager.GetString("PostProcessing", resourceCulture);
+                return ResourceManager.GetString("VisualEffects", resourceCulture);
             }
         }
 
