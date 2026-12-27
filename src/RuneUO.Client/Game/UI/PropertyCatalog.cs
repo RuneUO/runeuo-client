@@ -72,6 +72,9 @@ namespace RuneUO.Game.UI
 
         public static PropertyStyle Get(int cliloc) => _styles.TryGetValue(cliloc, out PropertyStyle style) ? style : _default;
 
+        /// <summary>How the damage is split between elements says nothing about which weapon is better.</summary>
+        public static bool IsComparable(int cliloc) => cliloc is not (>= 1060403 and <= 1060407 or 1072846 or 1079978);
+
         public static bool TryGetRarity(int cliloc, out uint color) => _rarities.TryGetValue(cliloc, out color);
 
         public static bool IsRarity(int cliloc) => _rarities.ContainsKey(cliloc);

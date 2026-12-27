@@ -75,8 +75,6 @@ namespace RuneUO.Game.UI
         public int Height { get; }
         public int HeaderHeight { get; }
 
-        public bool IsStale(byte font, ushort hue) => _font != font || _hue != hue;
-
         public void DrawTexts(UltimaBatcher2D batcher, int x, int y, float zoom)
         {
             foreach ((RenderedText text, Point position) in _texts)

@@ -4426,6 +4426,33 @@ namespace RuneUO.Resources {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Modern item tooltips (hold Shift to compare with your equipment).
+        /// </summary>
+        public static string ModernTooltips {
+            get {
+                return ResourceManager.GetString("ModernTooltips", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Currently equipped.
+        /// </summary>
+        public static string TooltipEquipped {
+            get {
+                return ResourceManager.GetString("TooltipEquipped", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to If you equip it.
+        /// </summary>
+        public static string TooltipIfEquipped {
+            get {
+                return ResourceManager.GetString("TooltipIfEquipped", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Tooltip font!.
         /// </summary>
         public static string TooltipFontSelect {

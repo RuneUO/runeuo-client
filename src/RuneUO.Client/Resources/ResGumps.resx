@@ -547,6 +547,15 @@ delete it?</value>
   <data name="TooltipFontHue" xml:space="preserve">
     <value>Tooltip font hue</value>
   </data>
+  <data name="ModernTooltips" xml:space="preserve">
+    <value>Modern item tooltips (hold Shift to compare with your equipment)</value>
+  </data>
+  <data name="TooltipEquipped" xml:space="preserve">
+    <value>Currently equipped</value>
+  </data>
+  <data name="TooltipIfEquipped" xml:space="preserve">
+    <value>If you equip it</value>
+  </data>
   <data name="TooltipFontSelect" xml:space="preserve">
     <value>Tooltip font!</value>
   </data>

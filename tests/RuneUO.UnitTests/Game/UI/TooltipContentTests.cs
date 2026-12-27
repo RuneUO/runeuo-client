@@ -17,9 +17,12 @@ namespace RuneUO.UnitTests.Game.UI
             [1054132] = "[charges: ~1_charges~]",
             [1060401] = "damage increase ~1_val~%",
             [1060441] = "night sight",
+            [1060403] = "physical damage ~1_val~%",
+            [1060438] = "mage weapon -~1_val~ skill",
             [1060448] = "physical resist ~1_val~%",
             [1060451] = "~1_skillname~ +~2_val~",
             [1060658] = "~1_val~: ~2_val~",
+            [1061167] = "weapon speed ~1_val~s",
             [1061168] = "weapon damage ~1_val~ - ~2_val~",
             [1061170] = "strength requirement ~1_val~",
             [1072241] = "Contents: ~1_COUNT~/~2_MAXCOUNT~ items",
@@ -134,6 +137,39 @@ namespace RuneUO.UnitTests.Game.UI
             Assert.Equal(TooltipColors.Uncommon, Build(bonus).Accent);
             Assert.Equal(TooltipColors.Legendary, Build(bonus, new(1151495, "", "Legendary Artifact")).Accent);
             Assert.Equal(TooltipColors.Fire, BuildFor(100, TooltipColors.Fire, bonus).Accent);
+        }
+
+        [Theory]
+        [InlineData(1060401, "Damage Increase 35%", "Damage Increase 50%", "-15%", TooltipColors.Negative)]
+        [InlineData(1060451, "Swordsmanship +10", "Swordsmanship +5", "+5", TooltipColors.Positive)]
+        [InlineData(1061168, "Weapon Damage 11 - 14", "Weapon Damage 9 - 11", "+2.5", TooltipColors.Positive)]
+        [InlineData(1061167, "Weapon Speed 2.5s", "Weapon Speed 3.25s", "-0.75s", TooltipColors.Common)]
+        [InlineData(1060438, "Mage Weapon -20 Skill", "Mage Weapon -25 Skill", "-5", TooltipColors.Positive)]
+        public void ComparesSharedProperties(int cliloc, string text, string equippedText, string change, uint color)
+        {
+            TooltipRow row = Assert.Single(TooltipComparison.Compare(Build(new ObjectProperty(cliloc, "", text)), Build(new ObjectProperty(cliloc, "", equippedText))));
+
+            Assert.Equal(change, row.Value);
+            Assert.Equal(color, row.ValueColor);
+        }
+
+        [Fact]
+        public void ComparesGainedAndLostProperties()
+        {
+            TooltipContent item = Build(new(1060441, "", "Night Sight"), new(1060403, "100", "Physical Damage 100%"));
+            TooltipContent equipped = Build(new ObjectProperty(1060401, "35", "Damage Increase 35%"));
+
+            List<TooltipRow> changes = TooltipComparison.Compare(item, equipped);
+
+            Assert.Equal([("Night Sight", "+"), ("Damage Increase", "-35%")], changes.Select(row => (row.Label, row.Value)));
+        }
+
+        [Fact]
+        public void EqualItemsHaveNoComparison()
+        {
+            TooltipContent content = Build(new ObjectProperty(1060401, "35", "Damage Increase 35%"));
+
+            Assert.Null(TooltipContent.FromComparison("title", content, content));
         }
 
         [Fact]

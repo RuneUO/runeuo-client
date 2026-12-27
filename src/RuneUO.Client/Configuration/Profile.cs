@@ -143,6 +143,7 @@ namespace RuneUO.Configuration
         public int TooltipDisplayZoom { get; set; } = 100;
         public int TooltipBackgroundOpacity { get; set; } = 70;
         public byte TooltipFont { get; set; } = 1;
+        public bool ModernTooltips { get; set; } = false;
 
         // movements
         public bool EnablePathfind { get; set; }

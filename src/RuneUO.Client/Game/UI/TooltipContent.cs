@@ -20,7 +20,7 @@ namespace RuneUO.Game.UI
     }
 
     /// <summary>A tooltip line. With a value, the label sits on the left and the value on the right.</summary>
-    internal readonly record struct TooltipRow(string Label, string Value, uint LabelColor, uint ValueColor);
+    internal readonly record struct TooltipRow(string Label, string Value, uint LabelColor, uint ValueColor, int Cliloc = 0);
 
     /// <summary>What a tooltip says, independent of how it is drawn. Colors are RGBA.</summary>
     internal sealed class TooltipContent
@@ -45,6 +45,22 @@ namespace RuneUO.Game.UI
         {
             var content = new TooltipContent(null, TooltipColors.Neutral);
             content.Add(TooltipSection.Details, new TooltipRow(text, null, TooltipColors.Text, TooltipColors.Text));
+
+            return content;
+        }
+
+        /// <summary>What the player would gain and lose by swapping the equipped item; null when nothing changes.</summary>
+        public static TooltipContent FromComparison(string title, TooltipContent item, TooltipContent equipped)
+        {
+            List<TooltipRow> changes = TooltipComparison.Compare(item, equipped);
+
+            if (changes.Count == 0)
+            {
+                return null;
+            }
+
+            var content = new TooltipContent(title, TooltipColors.Common);
+            content._sections[TooltipSection.Attributes] = changes;
 
             return content;
         }
@@ -100,6 +116,16 @@ namespace RuneUO.Game.UI
             return content;
         }
 
+        public void AddHeading(string text)
+        {
+            if (!_sections.TryGetValue(TooltipSection.Header, out List<TooltipRow> rows))
+            {
+                _sections[TooltipSection.Header] = rows = new List<TooltipRow>();
+            }
+
+            rows.Insert(0, new TooltipRow(text, null, TooltipColors.Muted, TooltipColors.Muted));
+        }
+
         private static TooltipRow CreateRow
         (
             ObjectProperty property,
@@ -124,10 +150,10 @@ namespace RuneUO.Game.UI
 
             if (!isHeading && TrySplit(property, getTemplate, out string label, out string value))
             {
-                return new TooltipRow(label, value, style.LabelColor, color);
+                return new TooltipRow(label, value, style.LabelColor, color, property.Cliloc);
             }
 
-            return new TooltipRow(property.Text, null, color, color);
+            return new TooltipRow(property.Text, null, color, color, property.Cliloc);
         }
 
         /// <summary>Splits "damage increase 35%" into label and value, using the cliloc placeholders.</summary>
