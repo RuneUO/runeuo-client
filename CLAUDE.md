@@ -15,8 +15,8 @@ gh run list --repo RuneUO/runeuo-client --workflow publish-portal.yml --limit 1
 ```
 
 A publish replaces that platform's whole release on the portal. The token and
-the portal URL live in the `portal` environment; details in README.md
-(*Publish to the Rune UO portal*), the live-stack runbook in rune-portal's
+the portal URL live in the `portal` environment; details in
+`docs/publishing.md`, the live-stack runbook in rune-portal's
 `docs/operations.md`.
 
 ## Commits and pull requests
