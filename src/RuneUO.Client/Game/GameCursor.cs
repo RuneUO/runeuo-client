@@ -562,7 +562,7 @@ namespace RuneUO.Game
                             _tooltip.SetGameObject(item);
                         }
 
-                        _tooltip.Draw(batcher, position.X, position.Y + 24);
+                        _tooltip.Draw(batcher, position);
 
                         return;
                     }
@@ -579,7 +579,7 @@ namespace RuneUO.Game
                                 _tooltip.SetGameObject(serial);
                             }
 
-                            _tooltip.Draw(batcher, position.X, position.Y + 24);
+                            _tooltip.Draw(batcher, position);
 
                             return;
                         }
@@ -600,7 +600,7 @@ namespace RuneUO.Game
                         _tooltip.SetText(text, UIManager.MouseOverControl.TooltipMaxLength);
                     }
 
-                    _tooltip.Draw(batcher, position.X, position.Y + 24);
+                    _tooltip.Draw(batcher, position);
                 }
             }
             else if (!_tooltip.IsEmpty)

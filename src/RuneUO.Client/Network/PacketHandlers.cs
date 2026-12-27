@@ -2730,7 +2730,7 @@ namespace RuneUO.Network
                     byte nameLen = p.ReadUInt8();
                     string name = p.ReadASCII(nameLen);
 
-                    if (world.OPL.TryGetNameAndData(it.Serial, out string s, out _))
+                    if (world.OPL.TryGetName(it.Serial, out string s))
                     {
                         it.Name = s;
                     }
@@ -3368,7 +3368,7 @@ namespace RuneUO.Network
                 }
                 else if (string.IsNullOrEmpty(name))
                 {
-                    bool success = world.OPL.TryGetNameAndData(serial, out name, out _);
+                    bool success = world.OPL.TryGetName(serial, out name);
 
                     if (!success)
                     {
@@ -4822,8 +4822,7 @@ namespace RuneUO.Network
                 entity = world.Items.Get(serial);
             }
 
-            List<(int, string, int)> list = new List<(int, string, int)>();
-            int totalLength = 0;
+            List<ObjectProperty> list = new List<ObjectProperty>();
 
             while (p.Position < p.Length)
             {
@@ -4850,54 +4849,10 @@ namespace RuneUO.Network
                     continue;
                 }
 
-                int argcliloc = 0;
+                ObjectProperty property = new ObjectProperty(cliloc, argument, str);
 
-                string[] argcheck = argument.Split(
-                    new[] { '#' },
-                    StringSplitOptions.RemoveEmptyEntries
-                );
-
-                if (argcheck.Length == 2)
-                {
-                    int.TryParse(argcheck[1], out argcliloc);
-                }
-
-                // hardcoded colors lol
-                switch (cliloc)
-                {
-                    case 1080418:
-                        if (Client.Game.UO.Version >= Utility.ClientVersion.CV_60143)
-                            str = "<basefont color=#40a4fe>" + str + "</basefont>";
-                        break;
-                    case 1061170:
-                        if (int.TryParse(argument, out var strength) && world.Player.Strength < strength)
-                            str = "<basefont color=#FF0000>" + str + "</basefont>";
-                        break;
-                    case 1062613:
-                        str = "<basefont color=#FFCC33>" + str + "</basefont>";
-                        break;
-                    case 1159561:
-                        str = "<basefont color=#b66dff>" + str + "</basefont>";
-                        break;
-                }
-
-
-                for (int i = 0; i < list.Count; i++)
-                {
-                    if (
-                        list[i].Item1 == cliloc
-                        && string.Equals(list[i].Item2, str, StringComparison.Ordinal)
-                    )
-                    {
-                        list.RemoveAt(i);
-
-                        break;
-                    }
-                }
-
-                list.Add((cliloc, str, argcliloc));
-
-                totalLength += str.Length;
+                list.RemoveAll(other => other.Cliloc == cliloc && other.Text == str);
+                list.Add(property);
             }
 
             Item container = null;
@@ -4917,64 +4872,16 @@ namespace RuneUO.Network
                     || container.Layer == Layer.ShopSell;
             }
 
-            bool first = true;
-
-            string name = string.Empty;
-            string data = string.Empty;
+            string name = list.Count != 0 ? list[0].Text : string.Empty;
             int namecliloc = 0;
 
-            if (list.Count != 0)
+            if (list.Count != 0 && entity != null && !SerialHelper.IsMobile(serial))
             {
-                // The total comes from the server, so cap the stack buffer; the builder grows from the pool.
-                ValueStringBuilder sb = totalLength <= 512
-                    ? new ValueStringBuilder(stackalloc char[512])
-                    : new ValueStringBuilder(totalLength + list.Count);
-
-                foreach (var s in list)
-                {
-                    string str = s.Item2;
-
-                    if (first)
-                    {
-                        name = str;
-
-                        if (entity != null && !SerialHelper.IsMobile(serial))
-                        {
-                            entity.Name = str;
-                            namecliloc = s.Item3 > 0 ? s.Item3 : s.Item1;
-                        }
-
-                        first = false;
-                    }
-                    else
-                    {
-                        if (sb.Length != 0)
-                        {
-                            sb.Append('\n');
-                        }
-
-                        sb.Append(str);
-                    }
-                }
-
-                data = sb.ToString();
-
-                sb.Dispose();
+                entity.Name = name;
+                namecliloc = GetNameCliloc(list[0]);
             }
 
-            int[] clilocs = null;
-
-            if (list.Count != 0)
-            {
-                clilocs = new int[list.Count];
-
-                for (int i = 0; i < list.Count; i++)
-                {
-                    clilocs[i] = list[i].Item1;
-                }
-            }
-
-            world.OPL.Add(serial, revision, name, data, namecliloc, clilocs);
+            world.OPL.Add(serial, revision, namecliloc, list.ToArray());
 
             UIManager.GetGump<SpellbookGump>(serial)?.RequestUpdateContents();
 
@@ -4982,6 +4889,13 @@ namespace RuneUO.Network
             {
                 UIManager.GetGump<ShopGump>(container.RootContainer)?.SetNameTo((Item)entity, name);
             }
+        }
+
+        private static int GetNameCliloc(ObjectProperty property)
+        {
+            string[] parts = property.Argument.Split('#', StringSplitOptions.RemoveEmptyEntries);
+
+            return parts.Length == 2 && int.TryParse(parts[1], out int cliloc) && cliloc > 0 ? cliloc : property.Cliloc;
         }
 
         private static void GenericAOSCommandsR(World world, ref StackDataReader p) { }

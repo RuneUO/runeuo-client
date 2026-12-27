@@ -145,7 +145,7 @@ namespace RuneUO.Game.UI.Gumps
 
         // video
         private Checkbox _use_old_status_gump, _statusGumpBarMutuallyExclusive, _windowBorderless, _enableDeathScreen, _enableBlackWhiteEffect, _altLights, _enableLight, _enableShadows, _enableShadowsStatics, _auraMouse, _runMouseInSeparateThread, _useColoredLights, _darkNights, _partyAura, _hideChatGradient, _animatedWaterEffect;
-        private Checkbox _smoothWorldTextures, _fireParticleEffect;
+        private Checkbox _smoothWorldTextures, _fireParticleEffect, _modernTooltips;
         private Combobox _lightLevelType;
         private Combobox _worldLook;
         private Checkbox _use_smooth_boat_movement;
@@ -3244,6 +3244,7 @@ namespace RuneUO.Game.UI.Gumps
                 Client.Game.UO.Gumps.Reload();
                 Client.Game.UO.Sounds.Reload();
                 Client.Game.UO.FileManager.Clilocs.Reload();
+                PropertyCatalog.LoadFile(Client.Game.UO.FileManager.GetUOFilePath(PropertyCatalog.FILE_NAME));
                 GameActions.Print(World, ResGumps.OurAssetsReloaded);
             };
 
@@ -3305,6 +3306,18 @@ namespace RuneUO.Game.UI.Gumps
                     startX,
                     startY,
                     150
+                )
+            );
+
+            visualEffects.Add
+            (
+                _modernTooltips = AddCheckBox
+                (
+                    null,
+                    ResGumps.ModernTooltips,
+                    _currentProfile.ModernTooltips,
+                    startX,
+                    startY
                 )
             );
 
@@ -3902,6 +3915,7 @@ namespace RuneUO.Game.UI.Gumps
                     _fireParticleEffect.IsChecked = false;
                     _smoothWorldTextures.IsChecked = false;
                     _worldLook.SelectedIndex = (int) WorldLook.None;
+                    _modernTooltips.IsChecked = false;
 
                     break;
             }
@@ -4237,6 +4251,7 @@ namespace RuneUO.Game.UI.Gumps
             _currentProfile.FireParticleEffect = _fireParticleEffect.IsChecked;
             _currentProfile.SmoothWorldTextures = _smoothWorldTextures.IsChecked;
             _currentProfile.WorldLook = (WorldLook) _worldLook.SelectedIndex;
+            _currentProfile.ModernTooltips = _modernTooltips.IsChecked;
             _currentProfile.PartyAura = _partyAura.IsChecked;
             _currentProfile.PartyAuraHue = _partyAuraColorPickerBox.Hue;
             _currentProfile.HideChatGradient = _hideChatGradient.IsChecked;

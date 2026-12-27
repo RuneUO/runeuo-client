@@ -4,6 +4,7 @@ using RuneUO.Assets;
 using RuneUO.Configuration;
 using RuneUO.Game;
 using RuneUO.Game.Data;
+using RuneUO.Game.UI;
 using RuneUO.IO;
 using RuneUO.Resources;
 using RuneUO.Utility;
@@ -190,6 +191,7 @@ namespace RuneUO
             filesOverride.Load();
             FileManager = new UOFileManager(clientVersion, clientPath, filesOverride);
             FileManager.Load(Settings.GlobalSettings.UseVerdata, Settings.GlobalSettings.Language, Settings.GlobalSettings.MapsLayouts);
+            PropertyCatalog.LoadFile(FileManager.GetUOFilePath(PropertyCatalog.FILE_NAME));
 
             StaticFilters.Load(FileManager.TileData);
             BuffTable.Load();

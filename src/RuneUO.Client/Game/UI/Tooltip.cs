@@ -1,273 +1,46 @@
-﻿// SPDX-License-Identifier: BSD-2-Clause
+// SPDX-License-Identifier: BSD-2-Clause
 
-using RuneUO.Assets;
 using RuneUO.Configuration;
-using RuneUO.Game.Data;
-using RuneUO.Game.GameObjects;
+using RuneUO.Game.Managers;
 using RuneUO.Renderer;
-using RuneUO.Utility;
 using Microsoft.Xna.Framework;
+using System;
 
 namespace RuneUO.Game.UI
 {
+    /// <summary>What the cursor is describing, and when. The view decides how it looks.</summary>
     internal class Tooltip
     {
-        private uint _hash;
-        private uint _lastHoverTime;
-        private int _maxWidth;
-        private RenderedText _renderedText;
-        private string _textHTML;
+        private const int DEFAULT_DELAY = 250;
+
         private readonly World _world;
+        private bool _isModern;
+        private int _maxWidth;
+        private ObjectProperty[] _properties = Array.Empty<ObjectProperty>();
+        private uint _revision;
+        private uint _showTime;
+        private ITooltipView _view;
 
         public Tooltip(World world) => _world = world;
 
-        public string Text { get; protected set; }
+        /// <summary>Plain text shown, null when the tooltip describes a game object.</summary>
+        public string Text { get; private set; }
 
-        public bool IsEmpty => Text == null;
+        public bool IsEmpty => string.IsNullOrEmpty(Text) && (_properties.Length == 0 || string.IsNullOrEmpty(_properties[0].Text));
 
         public uint Serial { get; private set; }
 
-        public bool Draw(UltimaBatcher2D batcher, int x, int y)
-        {
-            if (SerialHelper.IsValid(Serial) && _world.OPL.TryGetRevision(Serial, out uint revision) && _hash != revision)
-            {
-                _hash = revision;
-                Text = ReadProperties(Serial, out _textHTML);
-            }
-
-            if (string.IsNullOrEmpty(Text))
-            {
-                return false;
-            }
-
-            if (_lastHoverTime > Time.Ticks)
-            {
-                return false;
-            }
-
-
-            byte font = 1;
-            float alpha = 0.7f;
-            ushort hue = 0xFFFF;
-            float zoom = 1;
-
-            if (ProfileManager.CurrentProfile != null)
-            {
-                font = ProfileManager.CurrentProfile.TooltipFont;
-                alpha = ProfileManager.CurrentProfile.TooltipBackgroundOpacity / 100f;
-
-                if (float.IsNaN(alpha))
-                {
-                    alpha = 0f;
-                }
-
-                hue = ProfileManager.CurrentProfile.TooltipTextHue;
-                zoom = ProfileManager.CurrentProfile.TooltipDisplayZoom / 100f;
-            }
-
-            Client.Game.UO.FileManager.Fonts.SetUseHTML(true);
-            Client.Game.UO.FileManager.Fonts.RecalculateWidthByInfo = true;
-
-            if (_renderedText == null)
-            {
-                _renderedText = RenderedText.Create
-                (
-                    null,
-                    font: font,
-                    isunicode: true,
-                    style: FontStyle.BlackBorder,
-                    cell: 5,
-                    isHTML: true,
-                    align: TEXT_ALIGN_TYPE.TS_CENTER,
-                    recalculateWidthByInfo: true,
-                    hue: hue
-                );
-            }
-
-            if (_renderedText.Text != Text)
-            {
-                if (_maxWidth == 0)
-                {
-                    int width = Client.Game.UO.FileManager.Fonts.GetWidthUnicode(font, Text);
-
-                    if (width > 600)
-                    {
-                        width = 600;
-                    }
-
-                    width = Client.Game.UO.FileManager.Fonts.GetWidthExUnicode
-                    (
-                        font,
-                        Text,
-                        width,
-                        TEXT_ALIGN_TYPE.TS_CENTER,
-                        (ushort) FontStyle.BlackBorder
-                    );
-
-                    if (width > 600)
-                    {
-                        width = 600;
-                    }
-
-                    _renderedText.MaxWidth = width;
-                }
-                else
-                {
-                    _renderedText.MaxWidth = _maxWidth;
-                }
-
-                _renderedText.Font = font;
-                _renderedText.Hue = hue;
-                _renderedText.Text = _textHTML;
-            }
-
-            Client.Game.UO.FileManager.Fonts.RecalculateWidthByInfo = false;
-            Client.Game.UO.FileManager.Fonts.SetUseHTML(false);
-
-            if (!_renderedText.HasContent)
-            {
-                return false;
-            }
-
-            int z_width = _renderedText.Width + 8;
-            int z_height = _renderedText.Height + 8;
-
-            if (x < 0)
-            {
-                x = 0;
-            }
-            else if (x > Client.Game.ClientBounds.Width - z_width)
-            {
-                x = Client.Game.ClientBounds.Width - z_width;
-            }
-
-            if (y < 0)
-            {
-                y = 0;
-            }
-            else if (y > Client.Game.ClientBounds.Height - z_height)
-            {
-                y = Client.Game.ClientBounds.Height - z_height;
-            }
-
-
-            Vector3 hue_vec = ShaderHueTranslator.GetHueVector(0, false, alpha);
-
-            batcher.Draw
-            (
-                SolidColorTextureCache.GetTexture(Color.Black),
-                new Rectangle
-                (
-                    x - 4,
-                    y - 2,
-                    (int)(z_width * zoom),
-                    (int)(z_height * zoom)
-                ),
-                hue_vec,
-                0f
-            );
-
-
-            batcher.DrawRectangle
-            (
-                SolidColorTextureCache.GetTexture(Color.Gray),
-                x - 4,
-                y - 2,
-                (int) (z_width * zoom),
-                (int) (z_height * zoom),
-                hue_vec,
-                0f
-            );
-
-            _renderedText.Draw(batcher, x + 3, y + 3, 0f, 1f, 0, zoom);
-
-            return true;
-        }
-
-        public void Clear()
-        {
-            Serial = 0;
-            _hash = 0;
-            _textHTML = Text = null;
-            _maxWidth = 0;
-        }
-
         public void SetGameObject(uint serial)
         {
-            if (Serial == 0 || serial != Serial)
+            if (serial == Serial)
             {
-                uint revision2 = 0;
-
-                if (Serial == 0 || Serial != serial || _world.OPL.TryGetRevision(Serial, out uint revision) && _world.OPL.TryGetRevision(serial, out revision2) && revision != revision2)
-                {
-                    _maxWidth = 0;
-                    Serial = serial;
-                    _hash = revision2;
-                    Text = ReadProperties(serial, out _textHTML);
-
-                    _lastHoverTime = (uint) (Time.Ticks + (ProfileManager.CurrentProfile != null ? ProfileManager.CurrentProfile.TooltipDelayBeforeDisplay : 250));
-                }
+                return;
             }
-        }
 
-
-        private string ReadProperties(uint serial, out string htmltext)
-        {
-            bool hasStartColor = false;
-
-            string result = null;
-            htmltext = string.Empty;
-
-            if (SerialHelper.IsValid(serial) && _world.OPL.TryGetNameAndData(serial, out string name, out string data))
-            {
-                ValueStringBuilder sbHTML = new ValueStringBuilder();
-                {
-                    ValueStringBuilder sb = new ValueStringBuilder();
-                    {
-                        if (!string.IsNullOrEmpty(name))
-                        {
-                            if (SerialHelper.IsItem(serial))
-                            {
-                                sbHTML.Append("<basefont color=\"yellow\">");
-                                hasStartColor = true;
-                            }
-                            else
-                            {
-                                Mobile mob = _world.Mobiles.Get(serial);
-
-                                if (mob != null)
-                                {
-                                    sbHTML.Append(Notoriety.GetHTMLHue(mob.NotorietyFlag));
-                                    hasStartColor = true;
-                                }
-                            }
-
-                            sb.Append(name);
-                            sbHTML.Append(name);
-
-                            if (hasStartColor)
-                            {
-                                sbHTML.Append("<basefont color=\"#FFFFFFFF\">");
-                            }
-                        }
-
-                        if (!string.IsNullOrEmpty(data))
-                        {
-                            sb.Append('\n');
-                            sb.Append(data);
-                            sbHTML.Append('\n');
-                            sbHTML.Append(data);
-                        }
-
-                        htmltext = sbHTML.ToString();
-                        result = sb.ToString();
-
-                        sb.Dispose();
-                        sbHTML.Dispose();
-                    }
-                }
-            }
-            return string.IsNullOrEmpty(result) ? null : result;
+            Clear();
+            Serial = serial;
+            ReadProperties();
+            StartDelay();
         }
 
         public void SetText(string text, int maxWidth = 0)
@@ -277,13 +50,72 @@ namespace RuneUO.Game.UI
                 return;
             }
 
-            {
-                _maxWidth = maxWidth;
-                Serial = 0;
-                Text = _textHTML = text;
+            Clear();
+            Text = text;
+            _maxWidth = maxWidth;
+            StartDelay();
+        }
 
-                _lastHoverTime = (uint) (Time.Ticks + (ProfileManager.CurrentProfile != null ? ProfileManager.CurrentProfile.TooltipDelayBeforeDisplay : 250));
+        public void Clear()
+        {
+            Serial = 0;
+            Text = null;
+            _properties = Array.Empty<ObjectProperty>();
+            _revision = 0;
+            _maxWidth = 0;
+            DestroyView();
+        }
+
+        public bool Draw(UltimaBatcher2D batcher, Point cursor)
+        {
+            if (SerialHelper.IsValid(Serial) && _world.OPL.TryGetRevision(Serial, out uint revision) && revision != _revision)
+            {
+                ReadProperties();
             }
+
+            if (IsEmpty || _showTime > Time.Ticks)
+            {
+                return false;
+            }
+
+            bool isModern = ProfileManager.CurrentProfile?.ModernTooltips ?? false;
+
+            if (_view == null || isModern != _isModern)
+            {
+                DestroyView();
+                _isModern = isModern;
+                _view = isModern ? CreateModernView() : CreateClassicView();
+            }
+
+            return _view.Draw(batcher, cursor);
+        }
+
+        private ITooltipView CreateModernView()
+        {
+            return Text != null ? new ModernTooltip(_world, Text, _maxWidth) : new ModernTooltip(_world, Serial, _properties);
+        }
+
+        private ITooltipView CreateClassicView()
+        {
+            return Text != null ? new ClassicTooltip(Text, _maxWidth) : ClassicTooltip.FromObject(_world, Serial, _properties);
+        }
+
+        private void ReadProperties()
+        {
+            _world.OPL.TryGetRevision(Serial, out _revision);
+            _properties = _world.OPL.GetProperties(Serial);
+            DestroyView();
+        }
+
+        private void DestroyView()
+        {
+            _view?.Destroy();
+            _view = null;
+        }
+
+        private void StartDelay()
+        {
+            _showTime = (uint) (Time.Ticks + (ProfileManager.CurrentProfile?.TooltipDelayBeforeDisplay ?? DEFAULT_DELAY));
         }
     }
 }
