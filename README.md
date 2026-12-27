@@ -39,7 +39,7 @@ Folder and file names are matched ignoring case on every platform. Invalid files
 Other changes over ClassicUO include animations stored only in `verdata.mul`, additional mount mappings and fixes to tiled buttons and map patches. See the commit history for details.
 
 ## Tooltip layout
-With *Modern item tooltips* on (Options → Experimental), item properties are grouped in sections. `Tooltips.txt` tells the client where a shard's own properties go, by their cliloc number:
+With *Modern item tooltips* on (Options → Experimental), item properties are grouped in sections. `Tooltips.txt` tells the client where a shard's own properties go, by their number in the client's cliloc files (`Cliloc.enu` and the other languages). It is the only file needed:
 
 ```
 # number or range   section       options
