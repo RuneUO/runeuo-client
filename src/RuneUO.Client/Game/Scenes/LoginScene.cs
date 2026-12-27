@@ -419,6 +419,12 @@ namespace RuneUO.Game.Scenes
                                                   profession);
 
             CurrentLoginStep = LoginSteps.CharacterCreationDone;
+
+            // The connection may be lost while the character is being designed.
+            if (!NetClient.Socket.IsConnected)
+            {
+                OnNetClientDisconnected(this, SocketError.NotConnected);
+            }
         }
 
         public void DeleteCharacter(uint index)
@@ -516,7 +522,8 @@ namespace RuneUO.Game.Scenes
         {
             Log.Warn("Disconnected");
 
-            if (CurrentLoginStep == LoginSteps.CharacterCreation)
+            // A server that refuses the login closes the connection next: keep the reason on screen.
+            if (CurrentLoginStep == LoginSteps.CharacterCreation || CurrentLoginStep == LoginSteps.PopUpMessage && !Reconnect)
             {
                 return;
             }

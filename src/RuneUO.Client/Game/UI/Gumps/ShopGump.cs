@@ -320,6 +320,11 @@ namespace RuneUO.Game.UI.Gumps
             bool fromcliloc
         )
         {
+            if (_shopItems.ContainsKey(serial))
+            {
+                return;
+            }
+
             int count = _shopScrollArea.Children.Count - 1;
 
             int y = count > 0 ? _shopScrollArea.Children[count].Bounds.Bottom : 0;

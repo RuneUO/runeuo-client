@@ -890,16 +890,18 @@ namespace RuneUO.Game.Scenes
                     _multi.SetInWorldTile(x, y, z);
                     _multi.CheckGraphicChange();
 
-                    _world.HouseManager.TryGetHouse(_multi.Serial, out House house);
-
-                    foreach (Multi s in house.Components)
+                    // There is no house when the client files do not have this multi.
+                    if (_world.HouseManager.TryGetHouse(_multi.Serial, out House house))
                     {
-                        s.IsHousePreview = true;
-                        s.SetInWorldTile(
-                            (ushort)(_multi.X + s.MultiOffsetX),
-                            (ushort)(_multi.Y + s.MultiOffsetY),
-                            (sbyte)(_multi.Z + s.MultiOffsetZ)
-                        );
+                        foreach (Multi s in house.Components)
+                        {
+                            s.IsHousePreview = true;
+                            s.SetInWorldTile(
+                                (ushort)(_multi.X + s.MultiOffsetX),
+                                (ushort)(_multi.Y + s.MultiOffsetY),
+                                (sbyte)(_multi.Z + s.MultiOffsetZ)
+                            );
+                        }
                     }
                 }
             }

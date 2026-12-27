@@ -146,6 +146,15 @@ namespace RuneUO.Network
             }
         }
 
+        /// <summary>Half a packet of a lost connection would corrupt everything that follows in the next one.</summary>
+        public void ClearReceived()
+        {
+            lock (_buffer)
+            {
+                _buffer.Clear();
+            }
+        }
+
         private void AnalyzePacket(World world, ReadOnlySpan<byte> data, int offset)
         {
             if (data.IsEmpty)
@@ -1348,7 +1357,7 @@ namespace RuneUO.Network
                 {
                     Item item = vendor.FindItemByLayer(layer);
 
-                    LinkedObject first = item.Items;
+                    LinkedObject first = item?.Items;
 
                     if (first == null)
                     {
@@ -1800,9 +1809,18 @@ namespace RuneUO.Network
 
             uint serial = p.ReadUInt32BE();
 
+            ushort graphic = (ushort)(p.ReadUInt16BE() + p.ReadInt8());
+            Layer layer = (Layer)p.ReadUInt8();
+            uint containerSerial = p.ReadUInt32BE();
+
+            if (!world.AvoidContainerLoop(serial, containerSerial))
+            {
+                return;
+            }
+
             Item item = world.GetOrCreateItem(serial);
 
-            if (item.Graphic != 0 && item.Layer != Layer.Backpack)
+            if (item.Graphic != 0 && item.Layer != Layer.Backpack || item.Container != containerSerial)
             {
                 world.RemoveItemFromContainer(item);
             }
@@ -1814,9 +1832,9 @@ namespace RuneUO.Network
                 UIManager.GetGump<PaperDollGump>(item.Container)?.RequestUpdateContents();
             }
 
-            item.Graphic = (ushort)(p.ReadUInt16BE() + p.ReadInt8());
-            item.Layer = (Layer)p.ReadUInt8();
-            item.Container = p.ReadUInt32BE();
+            item.Graphic = graphic;
+            item.Layer = layer;
+            item.Container = containerSerial;
             item.FixHue(p.ReadUInt16BE());
             item.Amount = 1;
 
@@ -2074,7 +2092,7 @@ namespace RuneUO.Network
 
             ushort count = p.ReadUInt16BE();
 
-            for (int i = 0; i < count; i++)
+            for (int i = 0; i < count && p.Remaining > 0; i++)
             {
                 uint serial = p.ReadUInt32BE();
                 ushort graphic = (ushort)(p.ReadUInt16BE() + p.ReadUInt8());
@@ -2889,17 +2907,20 @@ namespace RuneUO.Network
                     item_hue = p.ReadUInt16BE();
                 }
 
-                Item item = world.GetOrCreateItem(itemSerial);
-                item.Graphic = itemGraphic;
-                item.FixHue(item_hue);
-                item.Amount = 1;
-                world.RemoveItemFromContainer(item);
-                item.Container = serial;
-                item.Layer = (Layer)layer;
+                if (world.AvoidContainerLoop(itemSerial, serial))
+                {
+                    Item item = world.GetOrCreateItem(itemSerial);
+                    item.Graphic = itemGraphic;
+                    item.FixHue(item_hue);
+                    item.Amount = 1;
+                    world.RemoveItemFromContainer(item);
+                    item.Container = serial;
+                    item.Layer = (Layer)layer;
 
-                item.CheckGraphicChange();
+                    item.CheckGraphicChange();
 
-                obj.PushToBack(item);
+                    obj.PushToBack(item);
+                }
 
                 itemSerial = p.ReadUInt32BE();
             }
@@ -3103,7 +3124,7 @@ namespace RuneUO.Network
             {
                 uint item_serial = p.ReadUInt32BE();
 
-                if (layer - 1 != Layer.Backpack)
+                if (layer - 1 != Layer.Backpack && world.AvoidContainerLoop(item_serial, serial))
                 {
                     Item item = world.GetOrCreateItem(item_serial);
 
@@ -4416,7 +4437,14 @@ namespace RuneUO.Network
 
                 case 0x1B: // new spellbook content
                     p.Skip(2);
-                    Item spellbook = world.GetOrCreateItem(p.ReadUInt32BE());
+                    serial = p.ReadUInt32BE();
+
+                    if (!SerialHelper.IsValid(serial))
+                    {
+                        break;
+                    }
+
+                    Item spellbook = world.GetOrCreateItem(serial);
                     spellbook.Graphic = p.ReadUInt16BE();
                     spellbook.Clear();
                     ushort type = p.ReadUInt16BE();
@@ -5834,6 +5862,11 @@ namespace RuneUO.Network
         
                 return;
             }
+
+            if (!world.AvoidContainerLoop(serial, containerSerial))
+            {
+                return;
+            }
         
             Item item = world.Items.Get(serial);
         
@@ -5954,6 +5987,12 @@ namespace RuneUO.Network
             ushort UNK_2
         )
         {
+            // 0xFFFFFFFF means "no container": an item with that serial would contain itself.
+            if (!SerialHelper.IsValid(serial))
+            {
+                return;
+            }
+
             Mobile mobile = null;
             Item item = null;
             Entity obj = world.Get(serial);

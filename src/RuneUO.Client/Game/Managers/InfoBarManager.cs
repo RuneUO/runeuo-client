@@ -44,24 +44,18 @@ namespace RuneUO.Game.Managers
         {
             string path = Path.Combine(ProfileManager.ProfilePath, "infobar.xml");
 
-            using (XmlTextWriter xml = new XmlTextWriter(path, Encoding.UTF8)
-            {
-                Formatting = Formatting.Indented,
-                IndentChar = '\t',
-                Indentation = 1
-            })
-            {
-                xml.WriteStartDocument(true);
-                xml.WriteStartElement("infos");
-
-                foreach (InfoBarItem info in infoBarItems)
+            XmlFile.Save
+            (
+                path,
+                "infos",
+                xml =>
                 {
-                    info.Save(xml);
+                    foreach (InfoBarItem info in infoBarItems)
+                    {
+                        info.Save(xml);
+                    }
                 }
-
-                xml.WriteEndElement();
-                xml.WriteEndDocument();
-            }
+            );
         }
 
         public void Load()
@@ -76,31 +70,17 @@ namespace RuneUO.Game.Managers
                 return;
             }
 
-            XmlDocument doc = new XmlDocument();
+            XmlElement root = XmlFile.Load(path, "infos");
 
-            try
+            if (root == null)
             {
-                doc.Load(path);
-            }
-            catch (Exception ex)
-            {
-                Log.Error(ex.ToString());
+                CreateDefault();
 
                 return;
             }
 
             infoBarItems.Clear();
-
-            XmlElement root = doc["infos"];
-
-            if (root != null)
-            {
-                foreach (XmlElement xml in root.GetElementsByTagName("info"))
-                {
-                    InfoBarItem item = new InfoBarItem(xml);
-                    infoBarItems.Add(item);
-                }
-            }
+            XmlFile.ForEach(root, "info", xml => infoBarItems.Add(new InfoBarItem(xml)));
         }
 
         public void CreateDefault()

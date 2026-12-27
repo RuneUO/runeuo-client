@@ -513,6 +513,31 @@ namespace RuneUO.Game
             obj.RemoveFromTile();
         }
 
+        /// <summary>
+        /// Call before putting an item in a container. If the container is still inside that item, it is taken out:
+        /// containers in a loop would recurse until the stack overflows, which kills the client.
+        /// </summary>
+        /// <returns>False when the serial is not valid or the item would contain itself.</returns>
+        public bool AvoidContainerLoop(uint serial, uint containerSerial)
+        {
+            if (!SerialHelper.IsValid(serial) || serial == containerSerial)
+            {
+                return false;
+            }
+
+            for (Item parent = Items.Get(containerSerial); parent != null; parent = Items.Get(parent.Container))
+            {
+                if (parent.Container == serial)
+                {
+                    RemoveItemFromContainer(parent);
+
+                    break;
+                }
+            }
+
+            return true;
+        }
+
         public bool RemoveItem(uint serial, bool forceRemove = false)
         {
             Item item = Items.Get(serial);

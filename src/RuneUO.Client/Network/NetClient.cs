@@ -4,6 +4,7 @@ using RuneUO.Network.Encryption;
 using RuneUO.Utility;
 using RuneUO.Utility.Logging;
 using System;
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
 using RuneUO.Network.Socket;
@@ -23,7 +24,7 @@ namespace RuneUO.Network
         private readonly CircularBuffer _sendStream;
         private SocketWrapper _socket = null;
         private SocketWrapperType? _socketType;
-
+        private readonly ConcurrentQueue<SocketError> _disconnections = new();
 
         public NetClient()
         {
@@ -112,14 +113,45 @@ namespace RuneUO.Network
                 Connected?.Invoke(this, EventArgs.Empty);
             };
 
-            _socket.OnDisconnected += (_, _) => Disconnected?.Invoke(this, SocketError.Success);
-            _socket.OnError += (_, e) => Disconnected?.Invoke(this, e);
+            SocketWrapper socket = _socket;
+            socket.OnDisconnected += (_, _) => Report(SocketError.Success);
+            socket.OnError += (_, e) => Report(e);
+
+            void Report(SocketError error)
+            {
+                // A socket already replaced has nothing to say.
+                if (socket == _socket)
+                {
+                    _disconnections.Enqueue(error);
+                }
+            }
+        }
+
+        // Sockets may report from their own thread, the scenes must be told from the main one.
+        private void RaiseDisconnections()
+        {
+            while (_disconnections.TryDequeue(out SocketError error))
+            {
+                Disconnected?.Invoke(this, error);
+            }
+        }
+
+        private void OnSocketFailed(string action, Exception ex)
+        {
+            Log.Error($"socket error when {action}:\n{ex}");
+
+            SocketError error = (ex as SocketException ?? ex.InnerException as SocketException)?.SocketErrorCode ?? SocketError.SocketError;
+
+            Disconnect();
+            Disconnected?.Invoke(this, error);
         }
 
         public void Connect(string ip, ushort port)
         {
             _sendStream.Clear();
             _huffman.Reset();
+            _disconnections.Clear();
+            PacketHandlers.Handler.ClearReceived();
             Statistics.Reset();
 
             if (string.IsNullOrEmpty(ip))
@@ -142,6 +174,7 @@ namespace RuneUO.Network
         public void Disconnect()
         {
             _isCompressionEnabled = false;
+            _disconnections.Clear();
             Statistics.Reset();
             _socket?.Disconnect();
         }
@@ -167,6 +200,8 @@ namespace RuneUO.Network
 
                 if (size <= 0)
                 {
+                    RaiseDisconnections();
+
                     return ArraySegment<byte>.Empty;
                 }
 
@@ -179,32 +214,9 @@ namespace RuneUO.Network
 
                 return DecompressBuffer(segment);
             }
-            catch (SocketException ex)
-            {
-                Log.Error("socket error when receving:\n" + ex);
-
-                Disconnect();
-                Disconnected?.Invoke(this, ex.SocketErrorCode);
-            }
             catch (Exception ex)
             {
-                if (ex.InnerException is SocketException socketEx)
-                {
-                    Log.Error("main exception:\n" + ex);
-                    Log.Error("socket error when receving:\n" + socketEx);
-
-                    Disconnect();
-                    Disconnected?.Invoke(this, socketEx.SocketErrorCode);
-                }
-                else
-                {
-                    Log.Error("fatal error when receving:\n" + ex);
-
-                    Disconnect();
-                    Disconnected?.Invoke(this, SocketError.SocketError);
-
-                    throw;
-                }
+                OnSocketFailed("receiving", ex);
             }
 
             return ArraySegment<byte>.Empty;
@@ -287,32 +299,9 @@ namespace RuneUO.Network
                     }
                 }
             }
-            catch (SocketException ex)
-            {
-                Log.Error("socket error when sending:\n" + ex);
-
-                Disconnect();
-                Disconnected?.Invoke(this, ex.SocketErrorCode);
-            }
             catch (Exception ex)
             {
-                if (ex.InnerException is SocketException socketEx)
-                {
-                    Log.Error("main exception:\n" + ex);
-                    Log.Error("socket error when sending:\n" + socketEx);
-
-                    Disconnect();
-                    Disconnected?.Invoke(this, socketEx.SocketErrorCode);
-                }
-                else
-                {
-                    Log.Error("fatal error when sending:\n" + ex);
-
-                    Disconnect();
-                    Disconnected?.Invoke(this, SocketError.SocketError);
-
-                    throw;
-                }
+                OnSocketFailed("sending", ex);
             }
         }
 

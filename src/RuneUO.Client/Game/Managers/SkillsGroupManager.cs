@@ -205,26 +205,20 @@ namespace RuneUO.Game.Managers
                 return;
             }
 
-            XmlDocument doc = new XmlDocument();
+            XmlElement root = XmlFile.Load(path, "skillsgroups");
 
-            try
-            {
-                doc.Load(path);
-            }
-            catch (Exception ex)
+            if (root == null)
             {
                 MakeDefault();
-
-                Log.Error(ex.ToString());
 
                 return;
             }
 
-            XmlElement root = doc["skillsgroups"];
-
-            if (root != null)
-            {
-                foreach (XmlElement xml in root.GetElementsByTagName("group"))
+            XmlFile.ForEach
+            (
+                root,
+                "group",
+                xml =>
                 {
                     SkillsGroup g = new SkillsGroup();
                     g.Name = xml.GetAttribute("name");
@@ -242,7 +236,7 @@ namespace RuneUO.Game.Managers
                     g.Sort();
                     Add(g);
                 }
-            }
+            );
         }
 
 
@@ -250,24 +244,18 @@ namespace RuneUO.Game.Managers
         {
             string path = Path.Combine(ProfileManager.ProfilePath, "skillsgroups.xml");
 
-            using (XmlTextWriter xml = new XmlTextWriter(path, Encoding.UTF8)
-            {
-                Formatting = Formatting.Indented,
-                IndentChar = '\t',
-                Indentation = 1
-            })
-            {
-                xml.WriteStartDocument(true);
-                xml.WriteStartElement("skillsgroups");
-
-                foreach (SkillsGroup k in Groups)
+            XmlFile.Save
+            (
+                path,
+                "skillsgroups",
+                xml =>
                 {
-                    k.Save(xml);
+                    foreach (SkillsGroup k in Groups)
+                    {
+                        k.Save(xml);
+                    }
                 }
-
-                xml.WriteEndElement();
-                xml.WriteEndDocument();
-            }
+            );
         }
 
 
