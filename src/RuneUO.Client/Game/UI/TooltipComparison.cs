@@ -10,9 +10,6 @@ namespace RuneUO.Game.UI
     /// <summary>Differences between the stats and attributes of two items.</summary>
     internal static class TooltipComparison
     {
-        // Old shards send speed as a rating and newer ones as seconds, so neither direction is always better.
-        private const int WEAPON_SPEED = 1061167;
-
         private static readonly TooltipSection[] _sections = { TooltipSection.Stats, TooltipSection.Attributes };
 
         public static List<TooltipRow> Compare(TooltipContent item, TooltipContent equipped)
@@ -40,7 +37,7 @@ namespace RuneUO.Game.UI
             return _sections
                 .Where(content.Sections.ContainsKey)
                 .SelectMany(section => content.Sections[section])
-                .Where(row => PropertyCatalog.IsComparable(row.Cliloc))
+                .Where(row => PropertyCatalog.Get(row.Cliloc).Comparison != PropertyComparison.None)
                 .ToList();
         }
 
@@ -63,14 +60,14 @@ namespace RuneUO.Game.UI
 
         private static uint GetColor(TooltipRow row, decimal change)
         {
-            if (row.Cliloc == WEAPON_SPEED)
+            PropertyComparison comparison = PropertyCatalog.Get(row.Cliloc).Comparison;
+
+            if (comparison == PropertyComparison.Neutral)
             {
                 return TooltipColors.Common;
             }
 
-            bool isPenalty = row.ValueColor == TooltipColors.Negative;
-
-            return change > 0 != isPenalty ? TooltipColors.Positive : TooltipColors.Negative;
+            return change > 0 == (comparison == PropertyComparison.Higher) ? TooltipColors.Positive : TooltipColors.Negative;
         }
 
         /// <summary>Number in a value; the average for a range such as "11 - 13".</summary>

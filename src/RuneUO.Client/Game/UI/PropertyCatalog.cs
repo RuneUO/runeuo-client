@@ -1,37 +1,109 @@
 // SPDX-License-Identifier: BSD-2-Clause
 
+using RuneUO.Utility.Logging;
+using System;
 using System.Collections.Generic;
+using System.IO;
 
 namespace RuneUO.Game.UI
 {
+    /// <summary>Effect of a property on the rest of the tooltip.</summary>
+    internal enum PropertyRole
+    {
+        None,
+        Rarity,    // its color becomes the color of the name and the frame
+        SetBonuses // the stats and attributes after it come from the set
+    }
+
+    /// <summary>Which of two values is better when comparing items.</summary>
+    internal enum PropertyComparison
+    {
+        Higher,
+        Lower,
+        Neutral, // the difference is shown, but it is neither good nor bad
+        None     // the difference is not shown
+    }
+
     /// <summary>Order only matters in the sections with a fixed layout: header, stats and footer.</summary>
-    internal readonly record struct PropertyStyle(TooltipSection Section, uint Color, uint LabelColor, int Order);
+    internal readonly record struct PropertyStyle
+    (
+        TooltipSection Section,
+        uint Color,
+        uint LabelColor,
+        PropertyRole Role = PropertyRole.None,
+        PropertyComparison Comparison = PropertyComparison.Higher,
+        int Order = 0
+    );
 
     /// <summary>Where each known object property goes in a tooltip. Unknown ones stay in Details, as sent.</summary>
     internal static class PropertyCatalog
     {
-        private static readonly PropertyStyle _default = new(TooltipSection.Details, TooltipColors.Text, TooltipColors.Text, 0);
+        public const string FILE_NAME = "Tooltips.txt";
+
+        private static readonly PropertyStyle _default = new(TooltipSection.Details, TooltipColors.Text, TooltipColors.Text);
         private static readonly Dictionary<int, PropertyStyle> _styles = new();
+        private static int _nextOrder;
 
-        private static readonly Dictionary<int, uint> _rarities = new()
-        {
-            [1151488] = TooltipColors.Uncommon,  // minor magic item
-            [1151489] = TooltipColors.Uncommon,  // lesser magic item
-            [1151490] = TooltipColors.Rare,      // greater magic item
-            [1151491] = TooltipColors.Rare,      // major magic item
-            [1151492] = TooltipColors.Epic,      // lesser artifact
-            [1151493] = TooltipColors.Epic,      // greater artifact
-            [1151494] = TooltipColors.Legendary, // major artifact
-            [1151495] = TooltipColors.Legendary, // legendary artifact
-            [1061078] = TooltipColors.Epic       // artifact rarity ~1_val~
-        };
+        static PropertyCatalog() => LoadDefaults();
 
-        static PropertyCatalog()
+        /// <summary>Reads the shard's own rules on top of the built-in ones.</summary>
+        public static void LoadFile(string path)
         {
-            foreach (int cliloc in _rarities.Keys)
+            if (!File.Exists(path))
             {
-                Set(TooltipSection.Header, TooltipColors.Epic, cliloc);
+                Load([]);
+
+                return;
             }
+
+            try
+            {
+                int count = Load(File.ReadAllLines(path));
+                Log.Trace($"{count} tooltip rule(s) of our own from {FILE_NAME}");
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Log.Warn($"could not read {path}: {e.Message}");
+            }
+        }
+
+        /// <returns>The number of rules applied.</returns>
+        public static int Load(IReadOnlyList<string> lines)
+        {
+            LoadDefaults();
+
+            int count = 0;
+
+            for (int i = 0; i < lines.Count; i++)
+            {
+                if (!TooltipRule.TryParse(lines[i], out TooltipRule rule, out string error))
+                {
+                    if (error != null)
+                    {
+                        Log.Warn($"{FILE_NAME}, line {i + 1}: {error}");
+                    }
+
+                    continue;
+                }
+
+                SetRange(rule.Style, rule.First, rule.Last);
+                count++;
+            }
+
+            return count;
+        }
+
+        public static PropertyStyle Get(int cliloc) => _styles.TryGetValue(cliloc, out PropertyStyle style) ? style : _default;
+
+        private static void LoadDefaults()
+        {
+            _styles.Clear();
+            _nextOrder = 0;
+
+            SetRarity(TooltipColors.Uncommon, 1151488, 1151489);                                         // minor and lesser magic item
+            SetRarity(TooltipColors.Rare, 1151490, 1151491);                                             // greater and major magic item
+            SetRarity(TooltipColors.Epic, 1151492, 1151493, 1061078);                                    // lesser and greater artifact, artifact rarity
+            SetRarity(TooltipColors.Legendary, 1151494, 1151495);                                        // major and legendary artifact
 
             Set(TooltipSection.Header, TooltipColors.Muted, 1061171, 1061824);                           // two-handed, one-handed
             Set(TooltipSection.Header, TooltipColors.Gold, 1060636, 1062613);                            // exceptional, engraving
@@ -39,29 +111,37 @@ namespace RuneUO.Game.UI
             Set(TooltipSection.Header, TooltipColors.Epic, 1159561);
             Set(TooltipSection.Header, TooltipColors.Negative, 1049643, 1116209, 1152714, 1154909, 1154910, 1076253, 1076255); // cursed, brittle, antique, unwieldy, prized, no-drop, no-trade
 
-            Set(TooltipSection.Stats, TooltipColors.Common, 1061168, 1061167, 1061169);                  // weapon damage, speed, range
+            Set(TooltipSection.Stats, TooltipColors.Common, 1061168);                                    // weapon damage
+            // Old shards send speed as a rating and newer ones as seconds, so neither direction is always better.
+            Set(new PropertyStyle(TooltipSection.Stats, TooltipColors.Common, TooltipColors.Text, Comparison: PropertyComparison.Neutral), 1061167);
+            Set(TooltipSection.Stats, TooltipColors.Common, 1061169);                                    // range
             SetElement(TooltipColors.Physical, 1060403, 1060448);
             SetElement(TooltipColors.Fire, 1060405, 1060447);
             SetElement(TooltipColors.Cold, 1060404, 1060445);
             SetElement(TooltipColors.Poison, 1060406, 1060449);
             SetElement(TooltipColors.Energy, 1060407, 1060446);
-            Set(TooltipSection.Stats, TooltipColors.Common, 1072846, 1079978);                           // chaos damage, direct damage
+            SetDamageType(TooltipColors.Common, TooltipColors.Text, 1072846);                            // chaos damage
+            SetDamageType(TooltipColors.Common, TooltipColors.Text, 1079978);                            // direct damage
 
-            SetRange(TooltipSection.Attributes, TooltipColors.Positive, 1060400, 1060402);
-            SetRange(TooltipSection.Attributes, TooltipColors.Positive, 1060408, 1060444);
-            SetRange(TooltipSection.Attributes, TooltipColors.Positive, 1060450, 1060455);
-            SetRange(TooltipSection.Attributes, TooltipColors.Positive, 1060482, 1060486);
-            SetRange(TooltipSection.Attributes, TooltipColors.Positive, 1113593, 1113597);               // damage eaters
-            SetRange(TooltipSection.Attributes, TooltipColors.Positive, 1113630, 1113635);               // soul charge
+            var attribute = new PropertyStyle(TooltipSection.Attributes, TooltipColors.Positive, TooltipColors.Text);
+            SetRange(attribute, 1060400, 1060402);
+            SetRange(attribute, 1060408, 1060444);
+            SetRange(attribute, 1060450, 1060455);
+            SetRange(attribute, 1060482, 1060486);
+            SetRange(attribute, 1113593, 1113597);               // damage eaters
+            SetRange(attribute, 1113630, 1113635);               // soul charge
             Set
             (
                 TooltipSection.Attributes, TooltipColors.Positive,
                 1072792, 1152206, 1154671, 1113710, 1113591, 1157318, 1112857, 1113712, 1113700, 1113699,
                 1157325, 1157326, 1075208, 1112364, 1151391, 1151541, 1080129
             );
-            Set(TooltipSection.Attributes, TooltipColors.Negative, 1060438, 1075210);                    // mage weapon penalty, karma loss
+            // mage weapon penalty, karma loss
+            Set(new PropertyStyle(TooltipSection.Attributes, TooltipColors.Negative, TooltipColors.Text, Comparison: PropertyComparison.Lower), 1060438, 1075210);
 
-            Set(TooltipSection.Set, TooltipColors.Gold, 1072376, 1072377, 1072378);                      // set pieces, full set present, only when full set
+            Set(TooltipSection.Set, TooltipColors.Gold, 1072376);                                        // set pieces
+            // full set present, only when full set is present
+            Set(new PropertyStyle(TooltipSection.Set, TooltipColors.Gold, TooltipColors.Gold, PropertyRole.SetBonuses), 1072377, 1072378);
 
             Set(TooltipSection.Requirements, TooltipColors.Common, 1061170);                             // strength requirement
             Set(TooltipSection.Requirements, TooltipColors.Text, 1061172, 1061173, 1061174, 1061175, 1112075); // required skill
@@ -70,36 +150,46 @@ namespace RuneUO.Game.UI
             SetFooter(1060639, 1072788, 1072789, 1050043);                                               // durability, weight, crafted by
         }
 
-        public static PropertyStyle Get(int cliloc) => _styles.TryGetValue(cliloc, out PropertyStyle style) ? style : _default;
-
-        /// <summary>How the damage is split between elements says nothing about which weapon is better.</summary>
-        public static bool IsComparable(int cliloc) => cliloc is not (>= 1060403 and <= 1060407 or 1072846 or 1079978);
-
-        public static bool TryGetRarity(int cliloc, out uint color) => _rarities.TryGetValue(cliloc, out color);
-
-        public static bool IsRarity(int cliloc) => _rarities.ContainsKey(cliloc);
-
-        public static bool StartsSet(int cliloc) => cliloc is 1072377 or 1072378;
-
-        private static void Set(TooltipSection section, uint color, params int[] clilocs) => Set(section, color, TooltipColors.Text, clilocs);
-
-        private static void SetElement(uint color, params int[] clilocs) => Set(TooltipSection.Stats, color, color, clilocs);
-
-        private static void SetFooter(params int[] clilocs) => Set(TooltipSection.Footer, TooltipColors.Muted, TooltipColors.Muted, clilocs);
-
-        private static void SetRange(TooltipSection section, uint color, int first, int last)
+        private static void SetRarity(uint color, params int[] clilocs)
         {
-            for (int cliloc = first; cliloc <= last; cliloc++)
-            {
-                Set(section, color, cliloc);
-            }
+            Set(new PropertyStyle(TooltipSection.Header, color, color, PropertyRole.Rarity), clilocs);
         }
 
-        private static void Set(TooltipSection section, uint color, uint labelColor, int[] clilocs)
+        private static void SetElement(uint color, int damage, int resist)
+        {
+            SetDamageType(color, color, damage);
+            Set(new PropertyStyle(TooltipSection.Stats, color, color), resist);
+        }
+
+        // How the damage is split between elements says nothing about which weapon is better.
+        private static void SetDamageType(uint color, uint labelColor, int cliloc)
+        {
+            Set(new PropertyStyle(TooltipSection.Stats, color, labelColor, Comparison: PropertyComparison.None), cliloc);
+        }
+
+        private static void SetFooter(params int[] clilocs)
+        {
+            Set(new PropertyStyle(TooltipSection.Footer, TooltipColors.Muted, TooltipColors.Muted), clilocs);
+        }
+
+        private static void Set(TooltipSection section, uint color, params int[] clilocs)
+        {
+            Set(new PropertyStyle(section, color, TooltipColors.Text), clilocs);
+        }
+
+        private static void Set(PropertyStyle style, params int[] clilocs)
         {
             foreach (int cliloc in clilocs)
             {
-                _styles[cliloc] = new PropertyStyle(section, color, labelColor, _styles.Count);
+                _styles[cliloc] = style with { Order = ++_nextOrder };
+            }
+        }
+
+        private static void SetRange(PropertyStyle style, int first, int last)
+        {
+            for (int cliloc = first; cliloc <= last; cliloc++)
+            {
+                Set(style, cliloc);
             }
         }
     }

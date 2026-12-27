@@ -3244,6 +3244,7 @@ namespace RuneUO.Game.UI.Gumps
                 Client.Game.UO.Gumps.Reload();
                 Client.Game.UO.Sounds.Reload();
                 Client.Game.UO.FileManager.Clilocs.Reload();
+                PropertyCatalog.LoadFile(Client.Game.UO.FileManager.GetUOFilePath(PropertyCatalog.FILE_NAME));
                 GameActions.Print(World, ResGumps.OurAssetsReloaded);
             };
 

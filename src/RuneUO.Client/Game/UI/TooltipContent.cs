@@ -3,6 +3,7 @@
 using RuneUO.Game.Managers;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 
 namespace RuneUO.Game.UI
@@ -82,7 +83,6 @@ namespace RuneUO.Game.UI
                 return null;
             }
 
-            uint rarity = accent ?? GetRarityColor(properties);
             var rows = new List<(TooltipSection Section, int Order, TooltipRow Row)>();
             bool inSet = false;
 
@@ -94,7 +94,7 @@ namespace RuneUO.Game.UI
                 }
 
                 PropertyStyle style = PropertyCatalog.Get(property.Cliloc);
-                inSet |= PropertyCatalog.StartsSet(property.Cliloc);
+                inSet |= style.Role == PropertyRole.SetBonuses;
 
                 // The bonuses listed after the set line come from the set, not the item.
                 bool isBonus = style.Section is TooltipSection.Stats or TooltipSection.Attributes;
@@ -103,10 +103,10 @@ namespace RuneUO.Game.UI
                 // Attributes, set bonuses and free text keep the order the server chose.
                 bool hasFixedOrder = section is TooltipSection.Header or TooltipSection.Stats or TooltipSection.Footer;
 
-                rows.Add((section, hasFixedOrder ? style.Order : 0, CreateRow(property, style, getTemplate, strength, rarity)));
+                rows.Add((section, hasFixedOrder ? style.Order : 0, CreateRow(property, style, getTemplate, strength)));
             }
 
-            var content = new TooltipContent(properties[0].Text, rarity);
+            var content = new TooltipContent(properties[0].Text, accent ?? GetRarityColor(properties));
 
             foreach ((TooltipSection section, _, TooltipRow row) in rows.OrderBy(entry => entry.Order))
             {
@@ -131,17 +131,12 @@ namespace RuneUO.Game.UI
             ObjectProperty property,
             PropertyStyle style,
             Func<int, string> getTemplate,
-            int strength,
-            uint rarity
+            int strength
         )
         {
             uint color = style.Color;
 
-            if (PropertyCatalog.IsRarity(property.Cliloc))
-            {
-                color = rarity;
-            }
-            else if (property.Cliloc == STRENGTH_REQUIREMENT && int.TryParse(property.Argument, out int required) && strength < required)
+            if (property.Cliloc == STRENGTH_REQUIREMENT && int.TryParse(property.Argument, out int required) && strength < required)
             {
                 color = TooltipColors.Negative;
             }
@@ -224,12 +219,14 @@ namespace RuneUO.Game.UI
 
             foreach (ObjectProperty property in properties.AsSpan(1))
             {
-                if (PropertyCatalog.TryGetRarity(property.Cliloc, out uint rarity))
+                PropertyStyle style = PropertyCatalog.Get(property.Cliloc);
+
+                if (style.Role == PropertyRole.Rarity)
                 {
-                    return rarity;
+                    return style.Color;
                 }
 
-                if (PropertyCatalog.Get(property.Cliloc).Section == TooltipSection.Attributes)
+                if (style.Section == TooltipSection.Attributes)
                 {
                     color = TooltipColors.Uncommon;
                 }
@@ -271,5 +268,39 @@ namespace RuneUO.Game.UI
         public const uint Cold = 0x6FB8FFFF;
         public const uint Poison = 0x6FD35FFF;
         public const uint Energy = 0xC98BFFFF;
+
+        /// <summary>Reads "#RRGGBB" or the lowercase name of one of these colors.</summary>
+        public static bool TryParse(string text, out uint color)
+        {
+            if (text.Length == 7 && text[0] == '#' && uint.TryParse(text.AsSpan(1), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out uint rgb))
+            {
+                color = rgb << 8 | 0xFF;
+
+                return true;
+            }
+
+            color = text switch
+            {
+                "text" => Text,
+                "muted" => Muted,
+                "positive" => Positive,
+                "negative" => Negative,
+                "gold" => Gold,
+                "info" => Info,
+                "common" => Common,
+                "uncommon" => Uncommon,
+                "rare" => Rare,
+                "epic" => Epic,
+                "legendary" => Legendary,
+                "physical" => Physical,
+                "fire" => Fire,
+                "cold" => Cold,
+                "poison" => Poison,
+                "energy" => Energy,
+                _ => 0
+            };
+
+            return color != 0;
+        }
     }
 }

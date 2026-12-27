@@ -29,6 +29,7 @@ RuneUO can load shard-specific assets as loose files placed in the Ultima Online
 | --- | --- | --- |
 | Sounds | `Sounds/<id>.wav` | WAV, 22050 Hz, mono, 16-bit |
 | Strings (cliloc) | `Clilocs.txt` | Plain text, one `<number> <text>` per line, `#` for comments. Numbers above 3,100,000 are free |
+| Tooltip layout | `Tooltips.txt` | Plain text, one `<number> <section>` per line. See [Tooltip layout](#tooltip-layout) |
 | Gumps | `Gumps/<id>.gump` | Width, height and run-length rows, same as the gump archive entries |
 | Item art | `Art/Statics/<itemId>.art` | Same run-length data as the art archive |
 | Land art | `Art/Land/<landId>.art` | 1012 raw pixels of a land tile |
@@ -36,6 +37,40 @@ RuneUO can load shard-specific assets as loose files placed in the Ultima Online
 Folder and file names are matched ignoring case on every platform. Invalid files are logged and the original asset is used instead. Custom assets can be reloaded in-game from the Options menu without restarting the client.
 
 Other changes over ClassicUO include animations stored only in `verdata.mul`, additional mount mappings and fixes to tiled buttons and map patches. See the commit history for details.
+
+## Tooltip layout
+With *Modern item tooltips* on (Options → Experimental), item properties are grouped in sections. `Tooltips.txt` tells the client where a shard's own properties go, by their cliloc number:
+
+```
+# number or range   section       options
+3100001             attributes                          # Critical strike ~1_val~%
+3100002             stats         color=fire label=fire # Holy damage ~1_val~%
+3100003             attributes    compare=lower         # Cooldown ~1_val~s
+3100004             rarity        color=#FF2060         # Mythic
+3100010-3100019     requirements
+```
+
+| Section | What goes there |
+| --- | --- |
+| `header` | Lines under the name, such as blessed or insured |
+| `rarity` | Also under the name; its color paints the name and the frame |
+| `stats` | Damage, speed and resistances |
+| `attributes` | Magic bonuses |
+| `details` | Free text. Properties without a rule go here |
+| `set` | Lines about an item set |
+| `set-bonuses` | Same, and the stats and attributes sent after it count as set bonuses |
+| `requirements` | What the player needs to use the item |
+| `footer` | Durability, weight and the like |
+
+| Option | Values |
+| --- | --- |
+| `color` | Color of the value: `#RRGGBB` or `text`, `muted`, `positive`, `negative`, `gold`, `info`, `common`, `uncommon`, `rare`, `epic`, `legendary`, `physical`, `fire`, `cold`, `poison`, `energy` |
+| `label` | Color of the label, same values |
+| `compare` | Which value is better when comparing `stats` and `attributes` with the equipped item: `higher` (default), `lower`, `neutral` (shown without judging it) or `none` (not shown) |
+
+The label and the value are split at the first placeholder of the string, so `Critical strike ~1_val~%` shows the number on the right. In `details` that only happens when the label ends in a colon; `header` and `set` lines are always shown whole.
+
+Rules also replace the built-in ones. In `header`, `stats` and `footer` the lines follow the order of the file, after the built-in ones; the other sections keep the order the server sends. Each property needs a cliloc number of its own: generic ones such as `1042971` (`~1_NOTHING~`) are shared by many lines.
 
 # Packed files (.rpk)
 RuneUO also reads its own pack format, which keeps the same data in less space. A pack replaces one family of files: `art.rpk`, `gumpart.rpk`, `texmaps.rpk`, `light.rpk`, `sound.rpk` and `anim.rpk`…`anim10.rpk`. When a pack is present it is read instead of the MUL/UOP files; without it, or if it can't be read, the client uses the original files. Loose shard assets still come first.

@@ -8,6 +8,7 @@ using Xunit;
 
 namespace RuneUO.UnitTests.Game.UI
 {
+    [Collection(nameof(PropertyCatalog))]
     public class TooltipContentTests
     {
         private static readonly Dictionary<int, string> _clilocs = new()
