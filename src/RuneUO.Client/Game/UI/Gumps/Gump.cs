@@ -90,6 +90,16 @@ namespace RuneUO.Game.UI.Gumps
         {
         }
 
+        /// <summary>Whether this is the same gump as one already closed, opened again.</summary>
+        public bool Replaces(Gump closed)
+        {
+            // The server may give a gump another serial each time, but never another id.
+            return closed.IsDisposed
+                && closed.GetType() == GetType()
+                && closed.ServerSerial == ServerSerial
+                && (IsFromServer || closed.LocalSerial == LocalSerial);
+        }
+
         public void RequestUpdateContents()
         {
             InvalidateContents = true;
