@@ -11,8 +11,9 @@ namespace RuneUO.Game.UI
     internal enum PropertyRole
     {
         None,
-        Rarity,    // its color becomes the color of the name and the frame
-        SetBonuses // the stats and attributes after it come from the set
+        Rarity,     // its color becomes the color of the name and the frame
+        SetBonuses, // the stats and attributes after it come from the set
+        SetBonus    // comes from the set wherever it is
     }
 
     /// <summary>Which of two values is better when comparing items.</summary>
@@ -100,10 +101,10 @@ namespace RuneUO.Game.UI
             _styles.Clear();
             _nextOrder = 0;
 
-            SetRarity(TooltipColors.Uncommon, 1151488, 1151489);                                         // minor and lesser magic item
-            SetRarity(TooltipColors.Rare, 1151490, 1151491);                                             // greater and major magic item
+            SetRarity(TooltipColors.Uncommon, 1151488, 1151489, 1152281, 1152282);                       // minor and lesser magic item, also reforged
+            SetRarity(TooltipColors.Rare, 1151490, 1151491, 1152283, 1152284);                           // greater and major magic item, also reforged
             SetRarity(TooltipColors.Epic, 1151492, 1151493, 1061078);                                    // lesser and greater artifact, artifact rarity
-            SetRarity(TooltipColors.Legendary, 1151494, 1151495);                                        // major and legendary artifact
+            SetRarity(TooltipColors.Legendary, 1151494, 1151495, 1152285);                               // major and legendary artifact, also reforged
 
             Set(TooltipSection.Header, TooltipColors.Muted, 1061171, 1061824);                           // two-handed, one-handed
             Set(TooltipSection.Header, TooltipColors.Gold, 1060636, 1062613);                            // exceptional, engraving
@@ -128,8 +129,9 @@ namespace RuneUO.Game.UI
             SetRange(attribute, 1060408, 1060444);
             SetRange(attribute, 1060450, 1060455);
             SetRange(attribute, 1060482, 1060486);
-            SetRange(attribute, 1113593, 1113597);               // damage eaters
+            SetRange(attribute, 1113593, 1113598);               // damage eaters
             SetRange(attribute, 1113630, 1113635);               // soul charge
+            SetRange(attribute, 1113691, 1113696);               // resonances, casting focus
             Set
             (
                 TooltipSection.Attributes, TooltipColors.Positive,
@@ -137,11 +139,20 @@ namespace RuneUO.Game.UI
                 1157325, 1157326, 1075208, 1112364, 1151391, 1151541, 1080129
             );
             // mage weapon penalty, karma loss
-            Set(new PropertyStyle(TooltipSection.Attributes, TooltipColors.Negative, TooltipColors.Text, Comparison: PropertyComparison.Lower), 1060438, 1075210);
+            Set(new PropertyStyle(TooltipSection.Attributes, TooltipColors.Negative, TooltipColors.Text), 1060438);
+            Set(new PropertyStyle(TooltipSection.Attributes, TooltipColors.Negative, TooltipColors.Text, Comparison: PropertyComparison.Lower), 1075210);
 
-            Set(TooltipSection.Set, TooltipColors.Gold, 1072376);                                        // set pieces
-            // full set present, only when full set is present
-            Set(new PropertyStyle(TooltipSection.Set, TooltipColors.Gold, TooltipColors.Gold, PropertyRole.SetBonuses), 1072377, 1072378);
+            Set(TooltipSection.Set, TooltipColors.Gold, 1072376, 1073491, 1080240);                      // set pieces
+            Set(TooltipSection.Set, TooltipColors.Gold, 1072377, 1073492, 1080241);                      // full set present
+            Set(new PropertyStyle(TooltipSection.Set, TooltipColors.Gold, TooltipColors.Gold, PropertyRole.SetBonuses), 1072378); // only when full set is present
+
+            PropertyStyle setBonus = attribute with { Role = PropertyRole.SetBonus };
+            SetRange(setBonus, 1072380, 1072386);                                                        // spell damage, intelligence, resists
+            Set(setBonus, 1072502, 1072503, 1072513, 1072514, 1073488, 1073489, 1073490, 1073493, 1074323);
+            SetRange(setBonus, 1080242, 1080250);                                                        // casting, regeneration, luck
+            SetRange(setBonus, 1080360, 1080365);                                                        // hit points, total resists
+            Set(setBonus, 1080358, 1080439, 1080440, 1080441, 1080447, 1080448, 1151216);
+            SetRange(setBonus, 1154365, 1154370);                                                        // regeneration, hit chance, damage, swing speed
 
             Set(TooltipSection.Requirements, TooltipColors.Common, 1061170);                             // strength requirement
             Set(TooltipSection.Requirements, TooltipColors.Text, 1061172, 1061173, 1061174, 1061175, 1112075); // required skill

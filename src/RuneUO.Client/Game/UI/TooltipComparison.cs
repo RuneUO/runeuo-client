@@ -20,11 +20,20 @@ namespace RuneUO.Game.UI
 
             foreach (TooltipRow row in itemRows)
             {
-                TooltipRow other = equippedRows.FirstOrDefault(candidate => candidate.Label == row.Label);
-                AddChange(changes, row, Parse(row), other.Label == null ? 0 : Parse(other));
+                int index = equippedRows.FindIndex(other => other.Label == row.Label);
+                decimal equippedValue = 0;
+
+                // Each row is matched once: some servers send the same label twice.
+                if (index >= 0)
+                {
+                    equippedValue = Parse(equippedRows[index]);
+                    equippedRows.RemoveAt(index);
+                }
+
+                AddChange(changes, row, Parse(row), equippedValue);
             }
 
-            foreach (TooltipRow row in equippedRows.Where(row => itemRows.All(other => other.Label != row.Label)))
+            foreach (TooltipRow row in equippedRows)
             {
                 AddChange(changes, row, 0, Parse(row));
             }

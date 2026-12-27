@@ -96,9 +96,9 @@ namespace RuneUO.Game.UI
                 PropertyStyle style = PropertyCatalog.Get(property.Cliloc);
                 inSet |= style.Role == PropertyRole.SetBonuses;
 
-                // The bonuses listed after the set line come from the set, not the item.
                 bool isBonus = style.Section is TooltipSection.Stats or TooltipSection.Attributes;
-                TooltipSection section = inSet && isBonus ? TooltipSection.Set : style.Section;
+                bool isFromSet = isBonus && (inSet || style.Role == PropertyRole.SetBonus);
+                TooltipSection section = isFromSet ? TooltipSection.Set : style.Section;
 
                 // Attributes, set bonuses and free text keep the order the server chose.
                 bool hasFixedOrder = section is TooltipSection.Header or TooltipSection.Stats or TooltipSection.Footer;
@@ -168,6 +168,10 @@ namespace RuneUO.Game.UI
             if (split == 0)
             {
                 split = FindSecondPlaceholder(template, text);
+            }
+            else if (split > 0 && template[split - 1] is '+' or '-')
+            {
+                split--;
             }
 
             // Free text only becomes a pair when the shard wrote it as "label: value".

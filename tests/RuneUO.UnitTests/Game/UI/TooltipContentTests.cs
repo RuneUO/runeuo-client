@@ -26,6 +26,8 @@ namespace RuneUO.UnitTests.Game.UI
             [1061167] = "weapon speed ~1_val~s",
             [1061168] = "weapon damage ~1_val~ - ~2_val~",
             [1061170] = "strength requirement ~1_val~",
+            [1060422] = "hit life leech ~1_val~%",
+            [1072382] = "physical resist +~1_val~%",
             [1072241] = "Contents: ~1_COUNT~/~2_MAXCOUNT~ items",
             [1080129] = "+~1_HIT_SPELL_EFFECT~% Hit Spell Effect"
         };
@@ -119,6 +121,21 @@ namespace RuneUO.UnitTests.Game.UI
             Assert.Equal("15%", Assert.Single(content.Sections[TooltipSection.Stats]).Value);
         }
 
+        [Fact]
+        public void CompleteSetKeepsTheBonusesOfTheItemApart()
+        {
+            TooltipContent content = Build
+            (
+                new(1072377, "", "Full Armor Set Present"),
+                new(1072382, "10", "Physical Resist +10%"),
+                new(1060401, "35", "Damage Increase 35%")
+            );
+
+            Assert.Equal(["Full Armor Set Present", "Physical Resist"], content.Sections[TooltipSection.Set].Select(row => row.Label));
+            Assert.Equal("+10%", content.Sections[TooltipSection.Set][1].Value);
+            Assert.Equal("Damage Increase", Assert.Single(content.Sections[TooltipSection.Attributes]).Label);
+        }
+
         [Theory]
         [InlineData(50, TooltipColors.Negative)]
         [InlineData(100, TooltipColors.Common)]
@@ -145,7 +162,7 @@ namespace RuneUO.UnitTests.Game.UI
         [InlineData(1060451, "Swordsmanship +10", "Swordsmanship +5", "+5", TooltipColors.Positive)]
         [InlineData(1061168, "Weapon Damage 11 - 14", "Weapon Damage 9 - 11", "+2.5", TooltipColors.Positive)]
         [InlineData(1061167, "Weapon Speed 2.5s", "Weapon Speed 3.25s", "-0.75s", TooltipColors.Common)]
-        [InlineData(1060438, "Mage Weapon -20 Skill", "Mage Weapon -25 Skill", "-5", TooltipColors.Positive)]
+        [InlineData(1060438, "Mage Weapon -20 Skill", "Mage Weapon -25 Skill", "+5", TooltipColors.Positive)]
         public void ComparesSharedProperties(int cliloc, string text, string equippedText, string change, uint color)
         {
             TooltipRow row = Assert.Single(TooltipComparison.Compare(Build(new ObjectProperty(cliloc, "", text)), Build(new ObjectProperty(cliloc, "", equippedText))));
@@ -163,6 +180,15 @@ namespace RuneUO.UnitTests.Game.UI
             List<TooltipRow> changes = TooltipComparison.Compare(item, equipped);
 
             Assert.Equal([("Night Sight", "+"), ("Damage Increase", "-35%")], changes.Select(row => (row.Label, row.Value)));
+        }
+
+        [Fact]
+        public void ComparesRepeatedPropertiesInOrder()
+        {
+            TooltipContent item = Build(new(1060422, "50", "Hit Life Leech 50%"), new(1060422, "30", "Hit Life Leech 30%"));
+            TooltipContent equipped = Build(new ObjectProperty(1060422, "24", "Hit Life Leech 24%"), new(1060422, "30", "Hit Life Leech 30%"));
+
+            Assert.Equal("+26%", Assert.Single(TooltipComparison.Compare(item, equipped)).Value);
         }
 
         [Fact]
