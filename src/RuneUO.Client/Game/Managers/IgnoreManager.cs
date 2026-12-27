@@ -82,18 +82,7 @@ namespace RuneUO.Game.Managers
                 return;
             }
 
-            XmlDocument doc = new XmlDocument();
-
-            try
-            {
-                doc.Load(ignoreXmlPath);
-            }
-            catch (Exception ex)
-            {
-                Log.Error(ex.ToString());
-            }
-
-            XmlElement root = doc["ignore"];
+            XmlElement root = XmlFile.Load(ignoreXmlPath, "ignore");
 
             if (root != null)
             {
@@ -119,26 +108,20 @@ namespace RuneUO.Game.Managers
         {
             string ignoreXmlPath = Path.Combine(ProfileManager.ProfilePath, "ignore_list.xml");
 
-            using (XmlTextWriter xml = new XmlTextWriter(ignoreXmlPath, Encoding.UTF8)
-            {
-                Formatting = Formatting.Indented,
-                IndentChar = '\t',
-                Indentation = 1
-            })
-            {
-                xml.WriteStartDocument(true);
-                xml.WriteStartElement("ignore");
-
-                foreach (var ch in IgnoredCharsList)
+            XmlFile.Save
+            (
+                ignoreXmlPath,
+                "ignore",
+                xml =>
                 {
-                    xml.WriteStartElement("info");
-                    xml.WriteAttributeString("charname", ch);
-                    xml.WriteEndElement();
+                    foreach (var ch in IgnoredCharsList)
+                    {
+                        xml.WriteStartElement("info");
+                        xml.WriteAttributeString("charname", ch);
+                        xml.WriteEndElement();
+                    }
                 }
-
-                xml.WriteEndElement();
-                xml.WriteEndDocument();
-            }
+            );
         }
     }
 }

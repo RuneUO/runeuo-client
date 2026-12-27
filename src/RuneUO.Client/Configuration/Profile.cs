@@ -382,16 +382,12 @@ namespace RuneUO.Configuration
         {
             string gumpsXmlPath = Path.Combine(path, "gumps.xml");
 
-            using (XmlTextWriter xml = new XmlTextWriter(gumpsXmlPath, Encoding.UTF8)
-            {
-                Formatting = Formatting.Indented,
-                IndentChar = '\t',
-                Indentation = 1
-            })
-            {
-                xml.WriteStartDocument(true);
-                xml.WriteStartElement("gumps");
+            XmlFile.Save(gumpsXmlPath, "gumps", WriteGumps);
 
+            world.SkillsGroupManager.Save();
+
+            void WriteGumps(XmlTextWriter xml)
+            {
                 UIManager.AnchorManager.Save(xml);
 
                 LinkedList<Gump> gumps = new LinkedList<Gump>();
@@ -416,9 +412,9 @@ namespace RuneUO.Configuration
 
                         if (item != null && !item.IsDestroyed && item.Opened)
                         {
-                            while (SerialHelper.IsItem(item.Container))
+                            while (world.Items.Get(item.Container) is { } parent)
                             {
-                                item = world.Items.Get(item.Container);
+                                item = parent;
                             }
 
                             SaveItemsGumpRecursive(item, xml, gumps);
@@ -445,13 +441,7 @@ namespace RuneUO.Configuration
 
                     first = gumps.First;
                 }
-
-                xml.WriteEndElement();
-                xml.WriteEndDocument();
             }
-
-
-            world.SkillsGroupManager.Save();
         }
 
         private static void SaveItemsGumpRecursive(Item parent, XmlTextWriter xml, LinkedList<Gump> list)
@@ -512,20 +502,7 @@ namespace RuneUO.Configuration
 
             if (File.Exists(gumpsXmlPath))
             {
-                XmlDocument doc = new XmlDocument();
-
-                try
-                {
-                    doc.Load(gumpsXmlPath);
-                }
-                catch (Exception ex)
-                {
-                    Log.Error(ex.ToString());
-
-                    return gumps;
-                }
-
-                XmlElement root = doc["gumps"];
+                XmlElement root = XmlFile.Load(gumpsXmlPath, "gumps");
 
                 if (root != null)
                 {

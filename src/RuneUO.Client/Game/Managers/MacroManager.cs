@@ -69,33 +69,28 @@ namespace RuneUO.Game.Managers
                 return;
             }
 
-            XmlDocument doc = new XmlDocument();
+            XmlElement root = XmlFile.Load(path, "macros");
 
-            try
+            Clear();
+
+            if (root == null)
             {
-                doc.Load(path);
-            }
-            catch (Exception ex)
-            {
-                Log.Error(ex.ToString());
+                CreateDefaultMacros();
 
                 return;
             }
 
-
-            Clear();
-
-            XmlElement root = doc["macros"];
-
-            if (root != null)
-            {
-                foreach (XmlElement xml in root.GetElementsByTagName("macro"))
+            XmlFile.ForEach
+            (
+                root,
+                "macro",
+                xml =>
                 {
                     Macro macro = new Macro(xml.GetAttribute("name"));
                     macro.Load(xml);
                     PushToBack(macro);
                 }
-            }
+            );
         }
 
         public void Save()
@@ -104,24 +99,18 @@ namespace RuneUO.Game.Managers
 
             string path = Path.Combine(ProfileManager.ProfilePath, "macros.xml");
 
-            using (XmlTextWriter xml = new XmlTextWriter(path, Encoding.UTF8)
-            {
-                Formatting = Formatting.Indented,
-                IndentChar = '\t',
-                Indentation = 1
-            })
-            {
-                xml.WriteStartDocument(true);
-                xml.WriteStartElement("macros");
-
-                foreach (Macro macro in list)
+            XmlFile.Save
+            (
+                path,
+                "macros",
+                xml =>
                 {
-                    macro.Save(xml);
+                    foreach (Macro macro in list)
+                    {
+                        macro.Save(xml);
+                    }
                 }
-
-                xml.WriteEndElement();
-                xml.WriteEndDocument();
-            }
+            );
         }
 
         private void CreateDefaultMacros()
