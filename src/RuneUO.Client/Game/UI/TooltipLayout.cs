@@ -23,6 +23,7 @@ namespace RuneUO.Game.UI
 
         private readonly List<(RenderedText Text, Point Position)> _texts = new();
         private readonly List<int> _separators = new();
+        private readonly Dictionary<string, int> _widths = new();
         private readonly byte _font;
         private readonly ushort _hue;
 
@@ -112,7 +113,7 @@ namespace RuneUO.Game.UI
         private int MeasureWidth(TooltipContent content, bool hasIcon, int maxWidth)
         {
             int indent = hasIcon ? ICON_SIZE + PADDING : 0;
-            int width = content.Title == null ? 0 : Math.Max(MIN_WIDTH, indent + Measure(content.Title, FontStyle.Solid));
+            int width = content.Title == null ? 0 : Math.Max(MIN_WIDTH, indent + MeasureText(content.Title, FontStyle.Solid));
 
             foreach ((TooltipSection section, List<TooltipRow> rows) in content.Sections)
             {
@@ -184,7 +185,17 @@ namespace RuneUO.Game.UI
             return Math.Max(0, text.Height - TEXT_MARGIN);
         }
 
-        private int Measure(string text, FontStyle style = FontStyle.None)
+        private int Measure(string text)
+        {
+            if (!_widths.TryGetValue(text, out int width))
+            {
+                _widths[text] = width = MeasureText(text, FontStyle.None);
+            }
+
+            return width;
+        }
+
+        private int MeasureText(string text, FontStyle style)
         {
             FontsLoader fonts = Client.Game.UO.FileManager.Fonts;
 

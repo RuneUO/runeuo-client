@@ -635,7 +635,8 @@ namespace RuneUO.Assets
             }
 
             int blocksize = height * width;
-            uint[] pData = new uint[blocksize]; // System.Buffers.ArrayPool<uint>.Shared.Rent(blocksize);
+            // Text is drawn from the glyph atlas: only the hit map still needs the pixels.
+            uint[] pData = saveHitmap ? new uint[blocksize] : null;
 
             try
             {
@@ -683,7 +684,7 @@ namespace RuneUO.Assets
                             break;
                     }
 
-                    var count = ptr.Data.Count;
+                    var count = pData == null ? 0 : ptr.Data.Count;
                     var dataSpan = CollectionsMarshal.AsSpan(ptr.Data);
 
                     for (int i = 0; i < count; i++)
@@ -1732,7 +1733,8 @@ namespace RuneUO.Assets
 
             height += _htmlStatus.Margins.Y + _htmlStatus.Margins.Height + 4;
             int blocksize = height * width;
-            uint[] pData = new uint[blocksize]; // System.Buffers.ArrayPool<uint>.Shared.Rent(blocksize);
+            // Text is drawn from the glyph atlas: only the hit map still needs the pixels.
+            uint[] pData = saveHitmap ? new uint[blocksize] : null;
 
             try
             {
@@ -1881,6 +1883,19 @@ namespace RuneUO.Assets
                             offsY = @char.OffsetY;
                             dw = @char.Width;
                             dh = @char.Height;
+                        }
+
+                        // Without pixels, only the advance matters: it places the links.
+                        if (pData == null)
+                        {
+                            if (IsUsingHTML && si != ' ')
+                            {
+                                isSolid = (dataPtr.Flags & UOFONT_SOLID) != 0;
+                            }
+
+                            w += si == ' ' ? UNICODE_SPACE_WIDTH : dw + offsX + (isSolid ? 1 : 0);
+
+                            continue;
                         }
 
                         int tmpW = w;
@@ -2233,7 +2248,8 @@ namespace RuneUO.Assets
                 }
 
                 if (
-                    IsUsingHTML
+                    pData != null
+                    && IsUsingHTML
                     && _htmlStatus.IsHtmlBackgroundColored
                     && _htmlStatus.BackgroundColor != 0
                 )

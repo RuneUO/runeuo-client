@@ -10,7 +10,6 @@ using RuneUO.Resources;
 using Microsoft.Xna.Framework;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace RuneUO.Game.UI
 {
@@ -66,8 +65,15 @@ namespace RuneUO.Game.UI
                 BuildPanels(equipped);
             }
 
-            int width = _panels.Sum(panel => (int) (panel.Width * zoom)) + PANEL_GAP * (_panels.Count - 1);
-            int height = _panels.Max(panel => (int) (panel.Height * zoom));
+            int width = PANEL_GAP * (_panels.Count - 1);
+            int height = 0;
+
+            foreach (TooltipPanel panel in _panels)
+            {
+                width += (int) (panel.Width * zoom);
+                height = Math.Max(height, (int) (panel.Height * zoom));
+            }
+
             Point position = GetPosition(cursor, width, height);
 
             foreach (TooltipPanel panel in _panels)
@@ -159,7 +165,7 @@ namespace RuneUO.Game.UI
                 return null;
             }
 
-            return string.IsNullOrEmpty(_world.OPL.GetProperties(equipped.Serial).FirstOrDefault().Text) ? null : equipped;
+            return _world.OPL.TryGetName(equipped.Serial, out string name) && !string.IsNullOrEmpty(name) ? equipped : null;
         }
 
         // Shields and two-handed weapons share a layer, but they are not comparable.
