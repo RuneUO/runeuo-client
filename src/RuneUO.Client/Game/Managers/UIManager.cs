@@ -396,6 +396,28 @@ namespace RuneUO.Game.Managers
                 }
 
                 _needSort = Gumps.Count > 1;
+                KeepHolding(gump);
+            }
+        }
+
+        /// <summary>Servers refresh a gump by closing it and opening it again: the new one stays in the player's hand.</summary>
+        private static void KeepHolding(Gump gump)
+        {
+            Control pressed = _mouseDownControls[(int) MouseButtonType.Left];
+
+            if (!gump.CanMove)
+            {
+                return;
+            }
+
+            if (DraggingControl is Gump dragged && gump.Replaces(dragged))
+            {
+                gump.Location = dragged.Location;
+                DraggingControl = gump;
+            }
+            else if (pressed is { CanMove: true } && (pressed.RootParent ?? pressed) is Gump held && gump.Replaces(held))
+            {
+                _mouseDownControls[(int) MouseButtonType.Left] = gump;
             }
         }
 
