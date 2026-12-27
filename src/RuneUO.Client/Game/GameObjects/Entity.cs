@@ -233,16 +233,11 @@ namespace RuneUO.Game.GameObjects
 
                 if (deepsearch && !item.IsEmpty)
                 {
-                    for (LinkedObject ic = Items; ic != null; ic = ic.Next)
+                    Item res = item.GetItemByGraphic(graphic, deepsearch);
+
+                    if (res != null)
                     {
-                        Item childItem = (Item) ic;
-
-                        Item res = childItem.GetItemByGraphic(graphic, deepsearch);
-
-                        if (res != null)
-                        {
-                            return res;
-                        }
+                        return res;
                     }
                 }
             }

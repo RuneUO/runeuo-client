@@ -62,6 +62,18 @@ sealed class TcpSocketWrapper : SocketWrapper
         var available = Math.Min(buffer.Length, _socket.Available);
         var done = 0;
 
+        // Readable without data means that the server closed the connection.
+        if (available == 0)
+        {
+            if (_socket.Client.Poll(0, SelectMode.SelectRead) && _socket.Available == 0)
+            {
+                Disconnect();
+                InvokeOnError(SocketError.ConnectionReset);
+            }
+
+            return 0;
+        }
+
         var stream = _socket.GetStream();
 
         while (done < available)
